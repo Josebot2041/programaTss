@@ -19,6 +19,7 @@ import {
   type ResultadoGuardado
 } from './utils/api';
 import type { BorradorEmpleador, BorradorTitulado } from './utils/validacion';
+import type { DatosEnvio } from './utils/api';
 import type { Usuario } from './utils/validacionUsuario';
 import { esPestanaAdmin, NAVEGACION_ADMIN, Sidebar } from './components/Sidebar';
 import { Header, type FuenteDatos } from './components/Header';
@@ -33,6 +34,8 @@ const TabLaborMarket = lazy(() => import('./components/TabLaborMarket').then((m)
 const TabCurriculumEvaluation = lazy(() => import('./components/TabCurriculumEvaluation').then((m) => ({ default: m.TabCurriculumEvaluation })));
 const TabChiSquareAnalysis = lazy(() => import('./components/TabChiSquareAnalysis').then((m) => ({ default: m.TabChiSquareAnalysis })));
 const TabSurveysCollection = lazy(() => import('./components/TabSurveysCollection').then((m) => ({ default: m.TabSurveysCollection })));
+const TabSimulationEngine = lazy(() => import('./components/TabSimulationEngine').then((m) => ({ default: m.TabSimulationEngine })));
+const AdminEnvios = lazy(() => import('./components/admin/AdminEnvios').then((m) => ({ default: m.AdminEnvios })));
 const TabStrategicPlan = lazy(() => import('./components/TabStrategicPlan').then((m) => ({ default: m.TabStrategicPlan })));
 const FormTituladosSurvey = lazy(() => import('./components/FormTituladosSurvey').then((m) => ({ default: m.FormTituladosSurvey })));
 const FormEmpleadoresSurvey = lazy(() => import('./components/FormEmpleadoresSurvey').then((m) => ({ default: m.FormEmpleadoresSurvey })));
@@ -44,7 +47,7 @@ const OfficialReportModal = lazy(() => import('./components/OfficialReportModal'
 
 const PESTANAS = [
   'inicio_publico', 'login', 'overview', 'estrategia', 'titulados', 'mercado', 
-  'curriculo', 'estadistica', 'encuesta_titulados', 'encuesta_empleadores', 'encuestas',
+  'curriculo', 'estadistica', 'simulacion', 'encuesta_titulados', 'encuesta_empleadores', 'encuestas',
   ...NAVEGACION_ADMIN.items.map((i) => i.id)
 ];
 
@@ -268,8 +271,9 @@ export default function App() {
     if (r.ok) await cargarBase(true);
     return r;
   };
-  const handleGuardarTitulado = (b: BorradorTitulado) => guardarYRecargar(() => guardarTitulado(b));
-  const handleGuardarEmpleador = (b: BorradorEmpleador) => guardarYRecargar(() => guardarEmpleador(b));
+  // Los envíos quedan 'pendientes' (fuera de la base oficial): no hace falta recargar los análisis.
+  const handleGuardarTitulado = (b: BorradorTitulado, envio: DatosEnvio) => guardarYRecargar(() => guardarTitulado(b, envio));
+  const handleGuardarEmpleador = (b: BorradorEmpleador, envio: DatosEnvio) => guardarYRecargar(() => guardarEmpleador(b, envio));
 
   if (usuario === undefined) {
     return (
@@ -375,6 +379,7 @@ export default function App() {
             {activeTab === 'mercado' && <TabLaborMarket titulados={titulados} empleadores={empleadores} />}
             {activeTab === 'curriculo' && <TabCurriculumEvaluation titulados={titulados} empleadores={empleadores} />}
             {activeTab === 'estadistica' && <TabChiSquareAnalysis titulados={titulados} />}
+            {activeTab === 'simulacion' && <TabSimulationEngine titulados={titulados} />}
             {activeTab === 'encuestas' && (
               <TabSurveysCollection
                 titulados={titulados}
@@ -389,10 +394,10 @@ export default function App() {
               />
             )}
             {activeTab === 'encuesta_titulados' && (
-              <FormTituladosSurvey onGuardarTitulado={handleGuardarTitulado} onNavigateToAnalytics={() => irA('titulados')} idsExistentes={titulados.map((t) => t.id)} />
+              <FormTituladosSurvey onGuardarTitulado={handleGuardarTitulado} onNavigateToAnalytics={() => irA('titulados')} idsExistentes={titulados.map((t) => t.id)} conSesion />
             )}
             {activeTab === 'encuesta_empleadores' && (
-              <FormEmpleadoresSurvey onGuardarEmpleador={handleGuardarEmpleador} onNavigateToAnalytics={() => irA('curriculo')} idsExistentes={empleadores.map((e) => e.id)} />
+              <FormEmpleadoresSurvey onGuardarEmpleador={handleGuardarEmpleador} onNavigateToAnalytics={() => irA('curriculo')} idsExistentes={empleadores.map((e) => e.id)} conSesion />
             )}
             {activeTab === 'estrategia' && <TabStrategicPlan titulados={titulados} empleadores={empleadores} onOpenReport={() => setReportModalOpen(true)} />}
             
@@ -405,6 +410,7 @@ export default function App() {
               </div>
             )}
             {esAdmin && activeTab === 'admin_dashboard' && <AccesosDashboard onNavigate={irA} />}
+            {esAdmin && activeTab === 'admin_envios' && <AdminEnvios />}
           </Suspense>
         </main>
 

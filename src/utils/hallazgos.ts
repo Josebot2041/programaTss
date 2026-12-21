@@ -113,7 +113,9 @@ export function generarHallazgos(r: Resumen): Hallazgo[] {
       numero: 4,
       hallazgo: sr?.rechazaH0 ? 'El sector privado paga más' : 'La remuneración no difiere según el sector',
       evidencia: sr
-        ? `Yates χ² = ${num(sr.estadisticoOficial, 3)}, p = ${num(sr.pValorOficial, 4)}, V = ${num(sr.vCramer, 2)}`
+        ? sr.metodoOficial === 'fisher'
+          ? `Fisher p = ${num(sr.pValorOficial, 4)}, V = ${num(sr.vCramer, 2)}`
+          : `χ² = ${num(sr.estadisticoOficial, 3)}, p = ${num(sr.pValorOficial, 4)}, V = ${num(sr.vCramer, 2)}`
         : 'Sin datos suficientes',
       implicancia: 'Orientar la vinculación estratégica hacia empresas de software exportadoras'
     },

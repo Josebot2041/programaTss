@@ -99,7 +99,9 @@ export async function resumen(): Promise<Respuesta> {
   const porOrigen = async (tabla: 'titulados' | 'empleadores') => {
     const { rows } = await pool.query<{ base_oficial: number; formulario: number }>(
       `SELECT count(*) FILTER (WHERE origen = 'base_oficial')::int AS base_oficial,
-              count(*) FILTER (WHERE origen = 'formulario')::int AS formulario
+              count(*) FILTER (WHERE origen = 'formulario')::int AS formulario,
+              count(*) FILTER (WHERE estado = 'pendiente')::int AS pendientes,
+              count(*) FILTER (WHERE estado = 'archivado')::int AS archivados
        FROM ${tabla}`
     );
     return { total: rows[0].base_oficial + rows[0].formulario, ...rows[0] };
@@ -132,4 +134,51 @@ export async function resumen(): Promise<Respuesta> {
       }
     }
   };
+}
+
+// ---------------------------------------------------------------------------
+// Envíos pendientes y archivados (plan de mejoras, A12)
+// ---------------------------------------------------------------------------
+
+const TABLAS_ENCUESTA = { titulados: 'titulados', empleadores: 'empleadores' } as const;
+const ESTADOS = ['oficial', 'pendiente', 'archivado'] as const;
+
+/** GET /api/admin/envios — registros que no están en la base oficial, con su estado. */
+export async function listarEnvios(): Promise<Respuesta> {
+  const { rows: titulados } = await pool.query(
+    `SELECT id, estado, origen, created_at, consentimiento_at, edad, genero, situacion_laboral, anio_titulacion
+     FROM v_titulados WHERE estado <> 'oficial' ORDER BY created_at DESC, id DESC`
+  );
+  const { rows: empleadores } = await pool.query(
+    `SELECT id, estado, origen, created_at, consentimiento_at, tipo, tamano, rubro
+     FROM v_empleadores WHERE estado <> 'oficial' ORDER BY created_at DESC, id DESC`
+  );
+  return { status: 200, body: { titulados, empleadores } };
+}
+
+function leerDestino(params: Peticion['params']) {
+  const tabla = TABLAS_ENCUESTA[params?.tipo as keyof typeof TABLAS_ENCUESTA];
+  const id = Number(params?.id);
+  return tabla && Number.isInteger(id) && id > 0 ? { tabla, id } : undefined;
+}
+
+/** PATCH /api/admin/envios/:tipo/:id — { estado: 'oficial' | 'pendiente' | 'archivado' }. */
+export async function cambiarEstadoEnvio({ params, body }: Peticion): Promise<Respuesta> {
+  const destino = leerDestino(params);
+  const estado = (body as { estado?: unknown } | undefined)?.estado;
+  if (!destino || !ESTADOS.includes(estado as (typeof ESTADOS)[number])) {
+    return { status: 400, body: { error: 'Indique un tipo (titulados o empleadores), un id y un estado válidos' } };
+  }
+  const { rowCount } = await pool.query(`UPDATE ${destino.tabla} SET estado = $1 WHERE id = $2`, [estado, destino.id]);
+  return rowCount ? { status: 200, body: { id: destino.id, estado } } : { status: 404, body: { error: 'Registro no encontrado' } };
+}
+
+/** DELETE /api/admin/envios/:tipo/:id — borra un envío de formulario (no la base oficial). */
+export async function eliminarEnvio({ params }: Peticion): Promise<Respuesta> {
+  const destino = leerDestino(params);
+  if (!destino) return { status: 400, body: { error: 'Indique un tipo (titulados o empleadores) y un id válidos' } };
+  const { rowCount } = await pool.query(`DELETE FROM ${destino.tabla} WHERE id = $1 AND origen = 'formulario'`, [destino.id]);
+  return rowCount
+    ? { status: 200, body: { ok: true } }
+    : { status: 404, body: { error: 'No existe un envío de formulario con ese id (la base oficial no se borra desde aquí)' } };
 }

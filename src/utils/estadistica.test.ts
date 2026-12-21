@@ -147,13 +147,19 @@ describe('Pruebas de independencia', () => {
     expect(chiCuadrado([[5]])).toBeNull();
   });
 
-  it('elige Fisher como oficial si hay E < 5, y Yates si no', () => {
+  it('regla única (A16): Fisher en 2×2 si hay E < 5; si no, χ² de Pearson', () => {
     const conEMenor5 = pruebaIndependencia(crearTablaCruzada(['a', 'b'], ['x', 'y'], [[8, 1], [2, 6]]));
     const sinEMenor5 = pruebaIndependencia(crearTablaCruzada(['a', 'b'], ['x', 'y'], [[30, 10], [10, 30]]));
     expect(conEMenor5?.metodoOficial).toBe('fisher');
     expect(conEMenor5?.pValorOficial).toBe(conEMenor5?.fisher?.pValor);
-    expect(sinEMenor5?.metodoOficial).toBe('yates');
-    expect(sinEMenor5?.pValorOficial).toBe(sinEMenor5?.yates?.pValor);
+    expect(sinEMenor5?.metodoOficial).toBe('chi2');
+    expect(sinEMenor5?.pValorOficial).toBe(sinEMenor5?.sinCorreccion.pValor);
+  });
+
+  it('no concluye en tablas mayores que no cumplen Cochran (agrupar categorías)', () => {
+    const p = pruebaIndependencia(crearTablaCruzada(['a', 'b', 'c'], ['x', 'y'], [[20, 1], [1, 20], [2, 0]]));
+    expect(p?.aproximacionAdecuada).toBe(false);
+    expect(p?.rechazaH0).toBe(false);
   });
 });
 

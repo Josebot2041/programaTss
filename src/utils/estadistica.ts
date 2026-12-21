@@ -577,14 +577,17 @@ export interface PruebaIndependencia {
   /** Hay al menos una frecuencia esperada menor que 5. */
   hayEsperadaMenor5: boolean;
   /**
-   * Regla del grupo. Tablas 2×2: Fisher si alguna E < 5; si no, chi-cuadrado con Yates.
-   * Tablas mayores: chi-cuadrado sin corrección.
+   * Regla única declarada (plan de mejoras, acción A16), la misma del informe:
+   * - χ² de Pearson (sin corrección) si todas las frecuencias esperadas son ≥ 5.
+   * - Tablas 2×2 con alguna E < 5: prueba exacta de Fisher (Yates se muestra como referencia).
+   * - Tablas mayores que no cumplen Cochran: se informa que hay que agrupar categorías y no se
+   *   saca conclusión automática (ver aproximacionAdecuada).
    */
   metodoOficial: MetodoOficial;
   /** Estadístico χ² del resultado oficial (null si el oficial es Fisher). */
   estadisticoOficial: number | null;
   pValorOficial: number;
-  /** V de Cramér del chi-cuadrado oficial (con Yates en 2×2, como en el informe). */
+  /** V de Cramér calculada con el χ² de Pearson (sin corrección), como en el informe. */
   vCramer: number;
   /** Tablas mayores que 2×2: regla de Cochran (≤ 20 % de celdas con E < 5 y ninguna < 1). */
   aproximacionAdecuada: boolean;
@@ -604,12 +607,14 @@ export function pruebaIndependencia(tabla: TablaCruzada, alfa = 0.05): PruebaInd
   const fisher = es2x2 ? fisherExacto2x2(tabla.observadas) : null;
   const hayEsperadaMenor5 = sinCorreccion.celdasEsperadaMenor5 > 0;
 
-  let metodoOficial: MetodoOficial = 'chi2';
-  if (es2x2) metodoOficial = hayEsperadaMenor5 ? 'fisher' : 'yates';
+  // Regla única (A16): Pearson si todas las E ≥ 5; Fisher en 2×2 con alguna E < 5.
+  const metodoOficial: MetodoOficial = es2x2 && hayEsperadaMenor5 ? 'fisher' : 'chi2';
 
-  const chiOficial = metodoOficial === 'chi2' ? sinCorreccion : (yates ?? sinCorreccion);
-  const pValorOficial =
-    metodoOficial === 'fisher' ? (fisher?.pValor ?? 1) : metodoOficial === 'yates' ? (yates?.pValor ?? 1) : sinCorreccion.pValor;
+  const chiOficial = sinCorreccion;
+  const pValorOficial = metodoOficial === 'fisher' ? (fisher?.pValor ?? 1) : sinCorreccion.pValor;
+  // Cochran: ≤ 20 % de celdas con E < 5 y ninguna E < 1. En 2×2 con E < 5 ya se usa Fisher.
+  const cumpleCochran = sinCorreccion.celdasEsperadaMenor5 / sinCorreccion.totalCeldas <= 0.2 && sinCorreccion.esperadaMinima >= 1;
+  const aproximacionAdecuada = metodoOficial === 'fisher' || cumpleCochran;
 
   return {
     tabla,
@@ -622,9 +627,9 @@ export function pruebaIndependencia(tabla: TablaCruzada, alfa = 0.05): PruebaInd
     estadisticoOficial: metodoOficial === 'fisher' ? null : chiOficial.estadistico,
     pValorOficial,
     vCramer: chiOficial.vCramer,
-    aproximacionAdecuada:
-      es2x2 || (sinCorreccion.celdasEsperadaMenor5 / sinCorreccion.totalCeldas <= 0.2 && sinCorreccion.esperadaMinima >= 1),
-    rechazaH0: pValorOficial < alfa,
+    aproximacionAdecuada,
+    // Sin aproximación adecuada no se afirma dependencia (hay que agrupar categorías primero).
+    rechazaH0: aproximacionAdecuada && pValorOficial < alfa,
     alfa
   };
 }

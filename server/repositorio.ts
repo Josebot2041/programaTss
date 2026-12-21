@@ -138,6 +138,7 @@ const COLUMNAS_TITULADO: ColumnaSimple[] = [
   likert('opinion_posgrado_fcyt'),
   texto('anios_vida_profesional'),
   texto('anios_desempleado'),
+  texto('anio_titulacion'),
   texto('situacion_laboral'),
   texto('empresa'),
   fk('rubro', 'rubros'),
@@ -192,8 +193,16 @@ const LISTAS_EMPLEADOR: ColumnaLista[] = [
 // Escritura
 // ---------------------------------------------------------------------------
 
+export type Estado = 'oficial' | 'pendiente' | 'archivado';
+
 export interface DatosInsercion {
   origen: Origen;
+  /** Estado del registro (por defecto 'oficial'; los formularios públicos entran 'pendiente'). */
+  estado?: Estado;
+  /** Momento en que se aceptó el aviso de privacidad (formularios públicos). */
+  consentimiento?: Date;
+  /** HMAC del correo opcional, para el control de duplicados. */
+  huella?: string;
   /** Id a conservar (base oficial o migración); sin él lo asigna la base. */
   id?: number;
   /** Fecha de creación a conservar al recargar un registro. */
@@ -211,6 +220,18 @@ async function insertarFila(db: pg.ClientBase, tabla: Tabla, ids: Ids, r: Regist
   });
   nombres.push('origen');
   valores.push(datos.origen);
+  if (datos.estado) {
+    nombres.push('estado');
+    valores.push(datos.estado);
+  }
+  if (datos.consentimiento) {
+    nombres.push('consentimiento_at');
+    valores.push(datos.consentimiento);
+  }
+  if (datos.huella) {
+    nombres.push('huella_contacto');
+    valores.push(datos.huella);
+  }
   if (datos.id !== undefined) {
     nombres.push('id');
     valores.push(datos.id);

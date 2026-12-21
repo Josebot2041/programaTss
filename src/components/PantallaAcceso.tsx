@@ -59,8 +59,15 @@ export function PantallaAcceso({ onAutenticado, aviso }: { onAutenticado: (usuar
 
     setEnviando(true);
     try {
-      const usuario = modo === 'login' ? await iniciarSesion(datos.ci, datos.password) : await registrarse(datos);
-      onAutenticado(usuario);
+      if (modo === 'login') {
+        onAutenticado(await iniciarSesion(datos.ci, datos.password));
+        return;
+      }
+      // Plan de mejoras (A13): la cuenta nueva queda pendiente hasta que un administrador la active.
+      await registrarse(datos);
+      cambiarModo('login');
+      setMensaje('Cuenta creada. Un administrador debe activarla antes de que pueda iniciar sesión.');
+      setEnviando(false);
     } catch (err) {
       if (err instanceof ErrorApi && Object.keys(err.errores).length > 0) setErrores(err.errores);
       else setMensaje(mensajeDe(err));
@@ -86,7 +93,7 @@ export function PantallaAcceso({ onAutenticado, aviso }: { onAutenticado: (usuar
                 {esLogin ? 'Iniciar sesión' : 'Crear cuenta'}
               </h1>
               <p className="mt-1 text-sm text-slate-600">
-                {esLogin ? 'Ingrese con su CI y contraseña.' : 'Complete sus datos para acceder a la web.'}
+                {esLogin ? 'Ingrese con su CI y contraseña.' : 'Complete sus datos. Un administrador debe activar la cuenta antes del primer ingreso.'}
               </p>
             </div>
 

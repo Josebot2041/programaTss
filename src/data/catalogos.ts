@@ -30,14 +30,22 @@ export const GENEROS = ['Hombre', 'Mujer'] as const;
 
 export const NIVELES_POSGRADO = ['Diplomado', 'Especialidad', 'Maestría', 'Doctorado'] as const;
 
-export const LUGARES_POSGRADO = [
+/**
+ * Catálogo único de instituciones (plan de mejoras, A14): la misma lista para «dónde cursó» y
+ * «dónde preferiría cursar». Antes el primero no tenía IBNORCA y el importador descartaba esos
+ * valores sin avisar.
+ */
+export const INSTITUCIONES = [
   'Posgrado FCyT',
   'EUPG',
   'Univ. públicas nacionales',
   'Univ. privadas nacionales',
   'Univ. internacionales',
+  'IBNORCA',
   'Otro'
 ] as const;
+
+export const LUGARES_POSGRADO = INSTITUCIONES;
 
 export const FINANCIAMIENTOS = ['Recursos propios', 'Beca parcial', 'Beca total'] as const;
 
@@ -49,15 +57,7 @@ export const AREAS_POSGRADO = [
   'Robótica'
 ] as const;
 
-export const INSTITUCIONES_PREFERIDAS = [
-  'Posgrado FCyT',
-  'EUPG',
-  'Univ. públicas nacionales',
-  'Univ. privadas nacionales',
-  'Univ. internacionales',
-  'IBNORCA',
-  'Otro'
-] as const;
+export const INSTITUCIONES_PREFERIDAS = INSTITUCIONES;
 
 export const SITUACIONES_LABORALES = ['Trabaja en una organización', 'Emprendimiento propio', 'No trabaja'] as const;
 
@@ -157,6 +157,10 @@ export const TIEMPOS_PRIMER_EMPLEO = [
 
 export const NUMERO_EMPLEOS = ['1', '2', '3', 'Más de 3'] as const;
 
+/** Cohorte (plan de mejoras, A08): año de titulación entre estos límites. */
+export const ANIO_TITULACION_MIN = 1990;
+export const ANIO_TITULACION_MAX = 2026;
+
 export const ASPECTOS_UTILES = [
   'Habilidades analíticas y resolución de problemas',
   'Aplicación práctica en proyectos reales',
@@ -222,6 +226,8 @@ export const RUBROS_EMPLEADOR = [
   'Banca y servicios financieros',
   'Consultoría en sistemas / transformación digital',
   'Comercio y comercio electrónico',
+  // A14: aparecía en la base y el importador lo descartaba sin avisar (panel con n = 77 de 78)
+  'Análisis de datos / inteligencia de negocios',
   'Otros'
 ] as const;
 
@@ -249,7 +255,8 @@ export const CARGOS_EMPLEADOR = [
   'Apoyo / asistencia tecnológica',
   'Supervisor / coordinador',
   'Jefatura o gerencial',
-  'Consultor tecnológico'
+  'Consultor tecnológico',
+  'Control de calidad de software'
 ] as const;
 
 /** Escala de las 18 afirmaciones de empleadores. "No sabe" se excluye del índice (Ec. 2). */

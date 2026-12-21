@@ -2,7 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { Titulado } from '../types';
 import {
   PARAMETROS_GENERADOR,
+  ERROR_INSCRITOS,
+  PARAMETROS_SIMULACION,
   parametrosDesdeBase,
+  sensibilidadB,
   simularEscenarioA,
   simularEscenarioB,
   simularEscenarioC,
@@ -59,7 +62,7 @@ export const TabSimulationEngine: React.FC<TabSimulationEngineProps> = ({ titula
     <div className="space-y-10">
       <EncabezadoPagina
         titulo="Escenarios de decisión"
-        descripcion={`Simulación con el generador congruencial mixto Xₙ₊₁ = (${pa} · Xₙ + ${pc}) mod ${entero(pm)} y la transformada inversa. Las probabilidades salen de la base activa; los supuestos son editables. Cada titulado se simula con un único número aleatorio mediante la transformada inversa sobre la distribución conjunta de sus decisiones.`}
+        descripcion={`Generadores congruenciales mixtos y transformada inversa. El de la materia, Xₙ₊₁ = (${pa} · Xₙ + ${pc}) mod ${entero(pm)}, se valida en «Generador»; los escenarios usan uno de período 2³² (a = 1 664 525, c = 1 013 904 223) para que cada ejecución use menos del 10 % del período y las réplicas sean independientes. Las probabilidades salen de la base activa; los supuestos son editables y se marcan como «supuesto». Cada titulado se simula con un único número aleatorio.`}
         acciones={
           <Selector<Vista>
             etiqueta="Escenario"
@@ -134,11 +137,18 @@ export const TabSimulationEngine: React.FC<TabSimulationEngineProps> = ({ titula
               <TablaParametros>
                 <FilaBase nombre="P(interés en un posgrado)" p={base.interes} />
                 <FilaBase nombre="Becados actualmente" p={base.becaActual} />
-                <FilaTexto nombre="P(inscribirse sin beca)" valor={num(b.probabilidadSinBeca, 3)} origen="P(FCyT) × conversión" />
+                <Campo
+                  nombre="P(inscribirse sin beca) · supuesto del grupo (informe 2: 10 %)"
+                  valor={(supB.probSinBeca ?? b.probabilidadSinBeca) * 100}
+                  sufijo="%"
+                  min={0.5}
+                  max={100}
+                  paso={0.5}
+                  onCambiar={(x) => setSupB({ ...supB, probSinBeca: x / 100 })}
+                />
                 <FilaTexto nombre="P(inscribirse con beca)" valor={num(b.probabilidadConBeca, 3)} origen="sin beca × multiplicador" />
                 <Campo nombre="Meta de becados" valor={supB.metaBecas * 100} sufijo="%" min={0} max={100} onCambiar={(x) => setSupB({ ...supB, metaBecas: x / 100 })} />
                 <Campo nombre="Multiplicador con beca" valor={supB.multiplicadorBeca} min={1} max={9} paso={0.1} onCambiar={(x) => setSupB({ ...supB, multiplicadorBeca: x })} />
-                <Campo nombre="Conversión en inscripción" valor={supB.conversion * 100} sufijo="%" min={1} max={100} onCambiar={(x) => setSupB({ ...supB, conversion: x / 100 })} />
                 <Campo nombre="Titulados por réplica" valor={supB.poblacion} min={100} max={10000} paso={100} onCambiar={(x) => setSupB({ ...supB, poblacion: x })} />
                 <Campo nombre="Réplicas" valor={supB.replicas} min={2} max={1000} onCambiar={(x) => setSupB({ ...supB, replicas: x })} />
                 <CampoSemilla valor={supB.semilla} siguiente={b.consumo.siguienteSemilla} onCambiar={(x) => setSupB({ ...supB, semilla: x })} />
@@ -151,7 +161,7 @@ export const TabSimulationEngine: React.FC<TabSimulationEngineProps> = ({ titula
               titulo="Inscritos en el Posgrado FCyT con y sin convenios (IC 95%)"
               interpretacion={
                 b.actual && b.convenio && b.diferencia
-                  ? `Con ${pct(supB.metaBecas * 100)} de becados, la matrícula pasa de ${num(b.actual.media, 1)} a ${num(b.convenio.media, 1)} inscritos (${b.incremento >= 0 ? '+' : ''}${pct(b.incremento)}); la diferencia ${b.diferencia.pValor < 0.05 ? 'es' : 'no es'} significativa.`
+                  ? `Con ${pct(supB.metaBecas * 100)} de becados, la matrícula pasa de ${num(b.actual.media, 1)} a ${num(b.convenio.media, 1)} inscritos (${b.incremento >= 0 ? '+' : ''}${pct(b.incremento)}); el aumento está entre ${num(b.diferencia.inferior, 1)} y ${num(b.diferencia.superior, 1)} inscritos con 95 % de confianza. Valor esperado del modelo: ${num(b.esperadoActual, 1)} → ${num(b.esperadoConvenio, 1)}.`
                   : undefined
               }
               fuente={`${b.replicas} réplicas de ${entero(supB.poblacion)} titulados por situación; intervalo t de Student`}
@@ -165,7 +175,7 @@ export const TabSimulationEngine: React.FC<TabSimulationEngineProps> = ({ titula
             </Panel>
           </div>
 
-          <Panel titulo="Resultados" fuente="prueba t de Welch para dos muestras independientes, α = 0.05">
+          <Panel titulo="Resultados" fuente="intervalos t de Student de cada escenario y de la diferencia (Welch-Satterthwaite), 95 %">
             <TablaSimple
               encabezados={['Situación', 'Media de inscritos', 'IC 95%', 'Valor esperado']}
               alinear={['left', 'right', 'right', 'right']}
@@ -180,8 +190,28 @@ export const TabSimulationEngine: React.FC<TabSimulationEngineProps> = ({ titula
                 ]
               ]}
             />
-            <p className="mt-3 text-sm text-slate-700 tabular-nums">
-              Welch: t = {num(b.diferencia?.t, 2)}, gl = {num(b.diferencia?.gl, 1)}, {textoP(b.diferencia?.pValor)}.
+            <p className="mt-3 text-sm text-slate-700">
+              Las réplicas son ensayos del modelo, no datos observados: la diferencia se informa con su intervalo de confianza y no
+              con una prueba de hipótesis. Para estimar cada media con un error de ±{ERROR_INSCRITOS} inscritos al 95 % hacen falta al menos{' '}
+              {entero(b.replicasNecesarias)} réplicas (n ≥ (1,96·s/E)²); se usaron {b.replicas}.
+            </p>
+          </Panel>
+
+          <Panel titulo="Análisis de sensibilidad" fuente="valor esperado del modelo con los demás supuestos fijos">
+            <TablaSimple
+              encabezados={['Supuesto que cambia', 'Variación', 'Inscritos actuales', 'Con convenios', 'Aumento']}
+              alinear={['left', 'right', 'right', 'right', 'right']}
+              filas={sensibilidadB(base, supB).map((f) => [
+                f.factor,
+                f.variacion === 0 ? 'Base' : `${f.variacion > 0 ? '+' : ''}${Math.round(f.variacion * 100)} %`,
+                num(f.esperadoActual, 1),
+                num(f.esperadoConvenio, 1),
+                `${num(f.incremento, 1)} %`
+              ])}
+            />
+            <p className="mt-3 text-sm text-slate-700">
+              El aumento relativo depende solo de la meta de becas y del multiplicador: aunque cambien la matrícula o la conversión,
+              los convenios siguen subiendo la inscripción en la misma proporción. Lo que cambia es el número absoluto de inscritos.
             </p>
           </Panel>
         </Seccion>
@@ -228,7 +258,7 @@ export const TabSimulationEngine: React.FC<TabSimulationEngineProps> = ({ titula
             </Panel>
           </div>
 
-          <Panel titulo="Inserción en 4 meses o menos" fuente="porcentaje por réplica; intervalo t de Student y prueba t de Welch, α = 0.05">
+          <Panel titulo="Inserción en 4 meses o menos" fuente="porcentaje por réplica; intervalos t de Student de cada escenario y de la diferencia, 95 %">
             <TablaSimple
               encabezados={['Situación', 'Media', 'IC 95%']}
               alinear={['left', 'right', 'right']}
@@ -242,8 +272,8 @@ export const TabSimulationEngine: React.FC<TabSimulationEngineProps> = ({ titula
                 ]
               ]}
             />
-            <p className="mt-3 text-sm text-slate-700 tabular-nums">
-              Welch: t = {num(c.diferencia?.t, 2)}, gl = {num(c.diferencia?.gl, 1)}, {textoP(c.diferencia?.pValor)}.
+            <p className="mt-3 text-sm text-slate-700">
+              Con más pasantías, la inserción rápida sube entre {num(c.diferencia?.inferior, 1)} y {num(c.diferencia?.superior, 1)} puntos (95 % de confianza).
             </p>
           </Panel>
         </Seccion>
@@ -466,11 +496,12 @@ function Contador({ consumo, porReplica, replicas }: { consumo: Consumo; porRepl
         <div className="h-full bg-institucional" style={{ width: `${Math.min(100, uso)}%` }} />
       </div>
       <p className="text-xs text-slate-500">
-        {entero(porReplica)} números por réplica × {replicas} réplicas = {pct(uso)} del período.
+        {entero(porReplica)} números por réplica × {replicas} réplicas = {pct(uso, 3)} del período del generador de escenarios
+        (a = {entero(PARAMETROS_SIMULACION.a)}, c = {entero(PARAMETROS_SIMULACION.c)}, m = 2³²). Máximo permitido: 10 %.
       </p>
       {consumo.replicasAjustadas && (
         <Nota tono="resalte">
-          Las {consumo.replicasPedidas} réplicas pedidas no caben en un período; se simularon {consumo.replicasMaximas} para no repetir la secuencia.
+          Las {consumo.replicasPedidas} réplicas pedidas superan el 10 % del período; se simularon {consumo.replicasMaximas} para que las réplicas sean independientes.
         </Nota>
       )}
     </div>

@@ -12,22 +12,27 @@ import {
   TAMANOS_EMPRESA,
   TIPOS_ORGANIZACION
 } from '../data/catalogos';
-import type { ResultadoGuardado } from '../utils/api';
+import type { DatosEnvio, ResultadoGuardado } from '../utils/api';
+import { validarEnvioPublico } from '../utils/envioPublico';
+import { BloquePrivacidad, ENVIO_VACIO } from './ui/Privacidad';
 import { BORRADOR_EMPLEADOR_VACIO, siguienteId, validarEmpleador, type BorradorEmpleador, type Errores } from '../utils/validacion';
 import { EncabezadoPagina, Nota } from './ui/Estructura';
 import { CampoCasillas, CampoOpciones, CampoSelect, CampoTexto, GrupoFormulario } from './ui/Formulario';
 
 interface FormEmpleadoresSurveyProps {
   /** Guarda la encuesta en la base (API) y devuelve el registro guardado o los errores. */
-  onGuardarEmpleador: (borrador: BorradorEmpleador) => Promise<ResultadoGuardado<Empleador>>;
+  onGuardarEmpleador: (borrador: BorradorEmpleador, envio: DatosEnvio) => Promise<ResultadoGuardado<Empleador>>;
   onNavigateToAnalytics: () => void;
   idsExistentes: string[];
+  /** Hay un usuario con sesión: solo entonces se ofrece el enlace al panel (A13). */
+  conSesion?: boolean;
 }
 
 const OPCIONES_LIKERT = LIKERT_EMPLEADOR.map((texto) => ({ valor: texto, texto }));
 
-export const FormEmpleadoresSurvey: React.FC<FormEmpleadoresSurveyProps> = ({ onGuardarEmpleador, onNavigateToAnalytics, idsExistentes }) => {
+export const FormEmpleadoresSurvey: React.FC<FormEmpleadoresSurveyProps> = ({ onGuardarEmpleador, onNavigateToAnalytics, idsExistentes, conSesion = false }) => {
   const [b, setB] = useState<BorradorEmpleador>(BORRADOR_EMPLEADOR_VACIO);
+  const [envio, setEnvio] = useState<DatosEnvio>(ENVIO_VACIO);
   const [errores, setErrores] = useState<Errores>({});
   const [guardado, setGuardado] = useState<string>('');
   const [enviando, setEnviando] = useState<boolean>(false);
@@ -49,17 +54,20 @@ export const FormEmpleadoresSurvey: React.FC<FormEmpleadoresSurveyProps> = ({ on
   const enviar = async (ev: React.FormEvent) => {
     ev.preventDefault();
     const r = validarEmpleador(b, siguienteId(idsExistentes));
-    setErrores(r.errores);
+    const privacidad = validarEnvioPublico(envio);
+    const todos = { ...r.errores, ...privacidad.errores };
+    setErrores(todos);
     setGuardado('');
     setErrorEnvio('');
-    if (!r.registro) return;
+    if (!r.registro || Object.keys(todos).length > 0) return;
 
     setEnviando(true);
-    const resultado = await onGuardarEmpleador(b);
+    const resultado = await onGuardarEmpleador(b, envio);
     setEnviando(false);
     if (resultado.ok) {
       setGuardado(resultado.registro.id);
       setB(BORRADOR_EMPLEADOR_VACIO);
+      setEnvio(ENVIO_VACIO);
     } else {
       setErrores(resultado.errores);
       setErrorEnvio(resultado.mensaje ?? '');
@@ -75,10 +83,15 @@ export const FormEmpleadoresSurvey: React.FC<FormEmpleadoresSurveyProps> = ({ on
 
       {guardado && (
         <Nota>
-          Se registró la organización n.º {guardado}.{' '}
-          <button onClick={onNavigateToAnalytics} className="text-institucional hover:underline">
-            Ver la valoración de los empleadores
-          </button>
+          Gracias: se registró su encuesta (n.º {guardado}). Queda pendiente de revisión antes de sumarse al estudio.
+          {conSesion && (
+            <>
+              {' '}
+              <button onClick={onNavigateToAnalytics} className="text-institucional hover:underline">
+                Ver la valoración de los empleadores
+              </button>
+            </>
+          )}
         </Nota>
       )}
       {nErrores > 0 && <Nota tono="resalte">Revise {nErrores === 1 ? 'el campo marcado' : `los ${nErrores} campos marcados`}.</Nota>}
@@ -131,11 +144,14 @@ export const FormEmpleadoresSurvey: React.FC<FormEmpleadoresSurveyProps> = ({ on
           ))}
         </GrupoFormulario>
 
+        <BloquePrivacidad prefijo="emp" valor={envio} onCambiar={setEnvio} errores={errores} />
+
         <div className="flex justify-end gap-3">
           <button
             type="button"
             onClick={() => {
               setB(BORRADOR_EMPLEADOR_VACIO);
+              setEnvio(ENVIO_VACIO);
               setErrores({});
             }}
             className="px-4 py-2 text-sm text-slate-700 border border-slate-300 rounded hover:bg-slate-50"

@@ -19,7 +19,8 @@ export default defineConfig({
     locale: 'es-BO',
     trace: 'retain-on-failure'
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  // E2E_CANAL=chrome usa el Chrome instalado en lugar del Chromium de Playwright
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], channel: process.env.E2E_CANAL || undefined } }],
   webServer: [
     {
       command: 'npx tsx server/index.ts',

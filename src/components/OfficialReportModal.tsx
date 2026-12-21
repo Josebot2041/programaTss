@@ -224,7 +224,7 @@ export const OfficialReportModal: React.FC<OfficialReportModalProps> = ({ isOpen
 
         {/* 4. Pruebas y simulación */}
         <Pagina numero={4} titulo="Pruebas de independencia y escenarios simulados">
-          <Figura titulo="Pruebas de independencia (α = 0.05)" fuente="encuesta a titulados; Fisher si alguna frecuencia esperada es menor que 5, si no Yates (2×2)">
+          <Figura titulo="Pruebas de independencia (α = 0.05)" fuente="encuesta a titulados; χ² de Pearson si todas las frecuencias esperadas son ≥ 5; Fisher en tablas 2×2 con alguna E < 5">
             <Tabla
               encabezados={['Relación', 'n', 'Método oficial', 'Estadístico', 'p', 'Decisión']}
               alinearDerecha={[1, 3, 4]}
@@ -254,9 +254,9 @@ export const OfficialReportModal: React.FC<OfficialReportModalProps> = ({ isOpen
               ])}
             />
           </Figura>
-          <Figura titulo="Escenarios B y C" fuente="IC 95% con t de Student; diferencia con prueba t de Welch">
+          <Figura titulo="Escenarios B y C" fuente="IC 95% con t de Student de cada escenario y de la diferencia (Welch-Satterthwaite)">
             <Tabla
-              encabezados={['Escenario', 'Actual', 'Simulado', 'Diferencia', 'p']}
+              encabezados={['Escenario', 'Actual', 'Simulado', 'Diferencia', 'IC 95% de la diferencia']}
               alinearDerecha={[1, 2, 3, 4]}
               filas={[
                 [
@@ -264,14 +264,14 @@ export const OfficialReportModal: React.FC<OfficialReportModalProps> = ({ isOpen
                   num(sim.b.actual?.media, 1),
                   num(sim.b.convenio?.media, 1),
                   `+${num(sim.b.diferencia?.diferencia, 1)}`,
-                  textoP(sim.b.diferencia?.pValor).replace('p = ', '').replace('p ', '')
+                  `[${num(sim.b.diferencia?.inferior, 1)}; ${num(sim.b.diferencia?.superior, 1)}]`
                 ],
                 [
                   'C. Pasantías, empleo en 4 meses o menos',
                   pct(sim.c.rapidaReal?.media),
                   pct(sim.c.rapidaSimulada?.media),
                   `+${num(sim.c.diferencia?.diferencia, 1)} puntos`,
-                  textoP(sim.c.diferencia?.pValor).replace('p = ', '').replace('p ', '')
+                  `[${num(sim.c.diferencia?.inferior, 1)}; ${num(sim.c.diferencia?.superior, 1)}]`
                 ]
               ]}
             />

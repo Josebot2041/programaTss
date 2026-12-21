@@ -63,6 +63,8 @@ export interface Titulado {
   area_interes?: AreaPosgrado;
   institucion_preferida?: InstitucionPreferida;
   opinion_posgrado_fcyt?: Likert;
+  /** Cohorte: año de titulación (plan de mejoras, A08). */
+  anio_titulacion?: number;
   anios_vida_profesional?: number;
   anios_desempleado?: number;
   situacion_laboral: SituacionLaboral;

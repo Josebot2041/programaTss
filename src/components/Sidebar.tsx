@@ -1,6 +1,8 @@
 import React from 'react';
 import {
   BarChart3,
+  Dices,
+  Inbox,
   Briefcase,
   Building2,
   Database,
@@ -55,7 +57,8 @@ export const NAVEGACION: NavSection[] = [
       { id: 'titulados', label: 'Perfil de los titulados', icon: GraduationCap },
       { id: 'mercado', label: 'Mercado laboral', icon: Briefcase },
       { id: 'curriculo', label: 'Plan de estudios', icon: Layers },
-      { id: 'estadistica', label: 'Pruebas estadísticas', icon: BarChart3 }
+      { id: 'estadistica', label: 'Pruebas estadísticas', icon: BarChart3 },
+      { id: 'simulacion', label: 'Simulación de escenarios', icon: Dices }
     ]
   }
 ];
@@ -66,6 +69,7 @@ export const NAVEGACION_ADMIN: NavSection = {
   items: [
     { id: 'admin', label: 'Panel de control', icon: Gauge },
     { id: 'admin_usuarios', label: 'Usuarios', icon: Users },
+    { id: 'admin_envios', label: 'Envíos por revisar', icon: Inbox },
     { id: 'admin_titulados', label: 'Titulados', icon: GraduationCap },
     { id: 'admin_empleadores', label: 'Empleadores', icon: Building2 },
     { id: 'admin_dashboard', label: 'Dashboard', icon: LineChart }
@@ -111,7 +115,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5" aria-label="Secciones">
-          {(NAVEGACION).map((seccion) => (
+          {/* DEF-09: la sección Administración solo se mostraba en el código, no en el menú */}
+          {(esAdmin ? [...NAVEGACION, NAVEGACION_ADMIN] : NAVEGACION).map((seccion) => (
             <div key={seccion.group}>
               <div className="px-2 mb-1 text-xs font-medium text-slate-500">{seccion.group}</div>
               <ul className="space-y-0.5">

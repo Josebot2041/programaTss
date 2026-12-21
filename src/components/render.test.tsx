@@ -28,7 +28,7 @@ import { PanelControl } from './admin/PanelControl';
 import { RegistrosPorDia } from './graficos/RegistrosPorDia';
 import type { Usuario } from '../utils/validacionUsuario';
 
-const buffer = readFileSync(resolve(import.meta.dirname, '../../public/data/Base_Limpia_Titulados_Empleadores.xlsx'));
+const buffer = readFileSync(resolve(import.meta.dirname, '../../tests/fixtures/base_congelada_148.xlsx'));
 const base = await importarArchivo(
   buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer,
   'base.xlsx'
@@ -142,7 +142,7 @@ describe('Pruebas de independencia: textos generados con los datos', () => {
     '4.013 (0.0452)',
     'Pagaron con recursos propios 63 de 66 en Diplomado (95.5%) y 27 de 32 en Especialidad, Maestría o Doctorado (84.4%).',
     'Prueba exacta de Fisher Resultado oficial p = 0.1089',
-    '1 de 4 celdas tiene frecuencia esperada menor que 5 (mínima 2.61): por eso el resultado oficial es la prueba exacta de Fisher.',
+    '1 de 4 celdas tiene frecuencia esperada menor que 5 (mínima 2.61): por eso el resultado oficial es la prueba exacta de Fisher (Yates solo como referencia).',
     'No se rechaza H₀ (p = 0.1089 ≥ 0.05): no hay evidencia de asociación entre nivel del programa y financiamiento.',
     'La UMSS es la institución preferida en 4 de 5 áreas; la excepción es Redes de Datos y Seguridad.'
   ])('muestra: %s', (frase) => {
@@ -213,7 +213,7 @@ describe('Portada y plan estratégico: cifras calculadas', () => {
     'Prefiere IA 43.9%',
     'Pagó su posgrado con recursos propios 91.8% 90 de 98',
     'Vinculación con empleadores 43.8',
-    'El sector privado paga más Yates χ² = 4.013, p = 0.0452, V = 0.21',
+    'El sector privado paga más χ² = 5.093, p = 0.0240, V = 0.24',
     '83.0% interesados; IA e Ingeniería de Software suman 67.5% de las preferencias',
     '49.0% nunca fue consultado en la autoevaluación'
   ])('portada muestra: %s', (frase) => {
@@ -239,24 +239,27 @@ describe('Escenarios de decisión: resultados y textos generados', () => {
   it('A: decisiones por área y contador de números usados', () => {
     const t = vista('A');
     expect(t).toContain(
-      'IA, Ingeniería de Software y Redes de Datos y Seguridad alcanzan el mínimo de 15 inscritos en al menos el 80% de las réplicas; conviene ofrecer Base de Datos y Robótica como módulos.'
+      'IA e Ingeniería de Software alcanzan el mínimo de 15 inscritos en al menos el 80% de las réplicas; Redes de Datos y Seguridad necesita apoyo; conviene ofrecer Base de Datos y Robótica como módulos.'
     );
-    expect(t).toContain('Números usados 40 000 / 100 000');
+    // Generador de escenarios de período 2³² (A15, Anexo F): cada ejecución usa menos del 10 %
+    expect(t).toContain('Números usados 40 000 / 4 294 967 296');
     expect(t).toContain('base: 122 de 147');
     expect(t).toContain('base: 38 de 123');
   });
 
-  it('B: incremento con convenios y prueba de Welch', () => {
+  it('B: parámetros del informe 2, intervalo de la diferencia y sensibilidad (A15)', () => {
     const t = vista('B');
-    expect(t).toContain('Con 30.0% de becados, la matrícula pasa de 98.5 a 116.2 inscritos (+18.0%); la diferencia es significativa.');
-    expect(t).toContain('Números usados 60 000 / 100 000');
+    expect(t).toContain('Con 30.0% de becados, la matrícula pasa de 90.1 a 110.4 inscritos (+22.6%); el aumento está entre 16.6 y 24.0 inscritos con 95 % de confianza.');
+    expect(t).toContain('Números usados 100 000 / 4 294 967 296');
+    expect(t).toContain('Análisis de sensibilidad');
+    expect(t).not.toContain('Welch: t =');
     expect(t).toContain('base: 8 de 98');
   });
 
   it('C: inserción rápida', () => {
     const t = vista('C');
-    expect(t).toContain('La inserción en 4 meses o menos sube de 76.2% a 88.2% (+12.0 puntos).');
-    expect(t).toContain('Números usados 80 000 / 100 000');
+    expect(t).toContain('La inserción en 4 meses o menos sube de 76.1% a 87.8% (+11.6 puntos).');
+    expect(t).toContain('Números usados 80 000 / 4 294 967 296');
   });
 
   it('generador: validación calculada', () => {

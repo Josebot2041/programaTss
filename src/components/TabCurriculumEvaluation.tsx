@@ -214,7 +214,7 @@ export const TabCurriculumEvaluation: React.FC<TabCurriculumEvaluationProps> = (
       {/* Empleadores */}
       <Seccion
         titulo="Valoración de los empleadores"
-        descripcion="Índice de acuerdo de 0 a 100: (TA + 0.5 · PA) / n × 100, sin contar «No sabe». El índice de una dimensión es el promedio de sus afirmaciones."
+        descripcion="Índice de acuerdo de 0 a 100: (TA + 0.5 · PA) / n × 100, sin contar «No sabe» (TA = 100, PA = 50, TD = 0). La escala de empleadores no tiene punto neutro ni «parcialmente en desacuerdo»: un índice de 50 significa «parcialmente de acuerdo» en promedio, no una opinión neutral. 100 = todos totalmente de acuerdo; 0 = todos totalmente en desacuerdo. El índice de una dimensión es el promedio de sus afirmaciones."
       >
         <FilaKpi>
           {dimensiones.map((d, i) => (

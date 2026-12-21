@@ -76,7 +76,8 @@ describe('db/schema.sql', () => {
   });
 
   it('no hay CHECK IN sin catálogo asociado (salvo origen y la escala de empleadores)', () => {
-    const sinCatalogo = [...dominios.keys()].filter((c) => !(c in DOMINIOS) && c !== 'origen' && c !== 'codigo');
+    // estado (oficial / pendiente / archivado) es de control interno, como origen (plan de mejoras, A12)
+    const sinCatalogo = [...dominios.keys()].filter((c) => !(c in DOMINIOS) && c !== 'origen' && c !== 'codigo' && c !== 'estado');
     expect(sinCatalogo).toEqual([]);
   });
 

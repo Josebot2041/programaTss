@@ -4,7 +4,7 @@ import * as XLSX from 'xlsx';
 import { describe, expect, it } from 'vitest';
 import { importarArchivo, type ResultadoImportacion } from './importador';
 
-const RUTA_EXCEL = resolve(import.meta.dirname, '../../public/data/Base_Limpia_Titulados_Empleadores.xlsx');
+const RUTA_EXCEL = resolve(import.meta.dirname, '../../tests/fixtures/base_congelada_148.xlsx');
 
 function aArrayBuffer(buffer: Buffer): ArrayBuffer {
   return buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer;

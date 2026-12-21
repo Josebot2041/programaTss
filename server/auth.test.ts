@@ -38,6 +38,8 @@ interface RespuestaPrueba {
 }
 
 let base = '';
+/** Pool de la base, disponible después de beforeAll (para activar cuentas en las pruebas). */
+let poolPruebas: typeof import('./db').pool | undefined;
 
 /** Cliente HTTP con su propia cookie de sesión (como un navegador). */
 class Cliente {
@@ -53,8 +55,20 @@ class Cliente {
     const texto = await res.text();
     return { status: res.status, body: texto ? JSON.parse(texto) : undefined, headers: res.headers };
   }
-  registrar(nombre: string, ci: string, password = 'clave1234', confirmacion = password) {
-    return this.pedir('POST', 'auth/registro', { nombre_completo: nombre, ci, password, confirmacion });
+  /**
+   * Registra una cuenta y, como lo haría un administrador, la activa e inicia sesión con ella.
+   * Plan de mejoras (A13): el registro público ya no da acceso hasta la aprobación.
+   */
+  async registrar(nombre: string, ci: string, password = 'clave1234', confirmacion = password) {
+    const r = await this.pedir('POST', 'auth/registro', { nombre_completo: nombre, ci, password, confirmacion });
+    if (r.status === 201) {
+      await poolPruebas!.query('UPDATE usuarios SET activo = true WHERE id = $1', [r.body.id]);
+      await this.login(ci, password);
+    }
+    return r;
+  }
+  registrarSinActivar(nombre: string, ci: string, password = 'clave1234') {
+    return this.pedir('POST', 'auth/registro', { nombre_completo: nombre, ci, password, confirmacion: password });
   }
   login(ci: string, password: string) {
     return this.pedir('POST', 'auth/login', { ci, password });
@@ -69,6 +83,7 @@ describe.skipIf(!hayBase)('API de autenticación', () => {
 
   beforeAll(async () => {
     ({ pool } = await import('./db'));
+    poolPruebas = pool;
     const { crearApp } = await import('./app');
     const { hashearPassword } = await import('./usuarios');
     servidor = crearApp().listen(0);
@@ -96,7 +111,7 @@ describe.skipIf(!hayBase)('API de autenticación', () => {
   });
 
   describe('registro', () => {
-    it('crea una cuenta con rol usuario, inicia sesión y no devuelve el hash', async () => {
+    it('crea la cuenta desactivada, sin sesión ni acceso hasta que un administrador la apruebe (A13)', async () => {
       const c = new Cliente();
       const ci = nuevoCi();
       const r = await c.pedir('POST', 'auth/registro', {
@@ -107,9 +122,20 @@ describe.skipIf(!hayBase)('API de autenticación', () => {
         rol: 'admin'
       });
       expect(r.status).toBe(201);
-      expect(r.body).toMatchObject({ nombre_completo: 'Ana Quispe', ci: `${ci} LP`, rol: 'usuario', activo: true });
+      expect(r.body).toMatchObject({ nombre_completo: 'Ana Quispe', ci: `${ci} LP`, rol: 'usuario', activo: false });
       expect(r.body).not.toHaveProperty('password_hash');
-      const cookie = r.headers.get('set-cookie') ?? '';
+      expect(r.headers.get('set-cookie')).toBeNull(); // no inicia sesión
+      expect((await c.pedir('GET', 'auth/yo')).status).toBe(401);
+      expect((await c.pedir('GET', 'titulados')).status).toBe(401);
+
+      const pendiente = await c.login(`${ci} LP`, 'clave1234');
+      expect(pendiente.status).toBe(403);
+      expect(pendiente.body.error).toMatch(/pendiente de aprobación/);
+
+      expect((await clienteAdmin.pedir('PATCH', `admin/usuarios/${r.body.id}`, { activo: true })).status).toBe(200);
+      const ok = await c.login(`${ci} LP`, 'clave1234');
+      expect(ok.status).toBe(200);
+      const cookie = ok.headers.get('set-cookie') ?? '';
       expect(cookie).toMatch(/HttpOnly/);
       expect(cookie).toMatch(/SameSite=Lax/);
       expect(cookie).not.toMatch(/Secure/); // solo en producción
@@ -226,10 +252,12 @@ describe.skipIf(!hayBase)('API de autenticación', () => {
     const protegidas: Array<[string, string]> = [
       ['GET', 'auth/yo'],
       ['GET', 'titulados'],
-      ['POST', 'titulados'],
       ['GET', 'empleadores'],
-      ['POST', 'empleadores'],
       ['GET', 'items-empleadores'],
+      ['GET', 'admin/envios'],
+      ['PATCH', 'admin/envios/titulados/1'],
+      ['DELETE', 'admin/envios/titulados/1'],
+      ['GET', 'admin/base'],
       ['GET', 'admin/usuarios'],
       ['PATCH', 'admin/usuarios/1'],
       ['DELETE', 'admin/usuarios/1'],
@@ -251,7 +279,8 @@ describe.skipIf(!hayBase)('API de autenticación', () => {
       await c.registrar('Usuario Lector', nuevoCi());
       const r = await c.pedir('GET', 'titulados');
       expect(r.status).toBe(200);
-      expect(r.body.length).toBeGreaterThanOrEqual(148);
+      expect(r.body.length).toBe(179); // solo la base oficial: los envíos pendientes no entran
+      expect(r.body.every((t: { estado?: string }) => t.estado === undefined)).toBe(true);
     });
 
     it('las respuestas GET no se guardan en caché (con y sin sesión)', async () => {
@@ -342,8 +371,8 @@ describe.skipIf(!hayBase)('API de autenticación', () => {
       const { usuarios, titulados, empleadores, ultimos_7_dias } = r.body;
       expect(usuarios.admins).toBeGreaterThanOrEqual(1);
       expect(usuarios.total).toBeGreaterThanOrEqual(usuarios.activos);
-      expect(titulados.base_oficial).toBe(148);
-      expect(empleadores.base_oficial).toBe(51);
+      expect(titulados.base_oficial).toBe(179);
+      expect(empleadores.base_oficial).toBe(78);
       expect(titulados.total).toBe(titulados.base_oficial + titulados.formulario);
       expect(ultimos_7_dias.por_dia).toHaveLength(7);
       expect(ultimos_7_dias.usuarios).toBeGreaterThanOrEqual(1); // los creados por estas pruebas

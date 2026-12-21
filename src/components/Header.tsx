@@ -111,6 +111,10 @@ export const Header: React.FC<HeaderProps> = ({
           
           {usuario && (
             <div className="flex items-center gap-3 pl-4 border-l border-slate-200">
+              <div className="hidden md:block text-right leading-tight">
+                <div className="text-slate-900 font-medium truncate max-w-48">{usuario.nombre_completo}</div>
+                <div className="text-xs text-slate-500">{NOMBRE_ROL[usuario.rol]}</div>
+              </div>
               <button onClick={onCerrarSesion} className="flex items-center gap-1.5 text-slate-600 hover:text-slate-900" title="Cerrar sesión">
                 <LogOut className="w-4 h-4" />
                 <span className="hidden sm:inline">Cerrar sesión</span>

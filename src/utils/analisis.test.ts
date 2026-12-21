@@ -25,7 +25,7 @@ import {
 import { histograma, pruebaIndependencia, redondear } from './estadistica';
 import { importarArchivo } from './importador';
 
-const buffer = readFileSync(resolve(import.meta.dirname, '../../public/data/Base_Limpia_Titulados_Empleadores.xlsx'));
+const buffer = readFileSync(resolve(import.meta.dirname, '../../tests/fixtures/base_congelada_148.xlsx'));
 const base = await importarArchivo(
   buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer,
   'base.xlsx'
@@ -123,7 +123,8 @@ describe('HU2 – Demanda de posgrado (Figuras 4 y 5)', () => {
     expect(redondear(hu2.cursaron.porcentaje, 1)).toBe(66.2);
     expect(hu2.financiamientos.filas.map((f) => f.n)).toEqual([90, 5, 3]);
     expect([hu2.conBeca.n, redondear(hu2.conBeca.porcentaje, 1)]).toEqual([8, 8.2]);
-    expect(hu2.lugares.filas.map((f) => f.n)).toEqual([30, 21, 20, 14, 5, 8]);
+    // Catálogo único de instituciones (A14): «IBNORCA» aparece también en «dónde cursó» (0 en esta base)
+    expect(hu2.lugares.filas.map((f) => f.n)).toEqual([30, 21, 20, 14, 5, 0, 8]);
   });
 
   it('nivel de posgrado (n = 98, informativo): Diplomado 66, Maestría 27 → 94,9 %', () => {
@@ -166,9 +167,10 @@ describe('HU3 – Pruebas de independencia (Tabla 4)', () => {
     expect(redondear(p?.yates?.estadistico ?? 0, 3)).toBe(4.013);
     expect(redondear(p?.yates?.pValor ?? 0, 4)).toBe(0.0452);
     expect(redondear(p?.fisher?.pValor ?? 0, 4)).toBe(0.0409);
-    // Todas las esperadas ≥ 5 → resultado oficial: Yates
+    // Todas las esperadas ≥ 5 → regla única (A16): χ² de Pearson sin corrección; Yates queda como referencia
     expect(p?.hayEsperadaMenor5).toBe(false);
-    expect(p?.metodoOficial).toBe('yates');
+    expect(p?.metodoOficial).toBe('chi2');
+    expect(p?.pValorOficial).toBe(p?.sinCorreccion.pValor);
     expect(p?.rechazaH0).toBe(true);
   });
 });
@@ -190,18 +192,19 @@ describe('Tabla 4 completa – las cuatro pruebas del informe', () => {
     expect(p?.aproximacionAdecuada).toBe(true);
   });
 
-  it('Edad × formación: Yates χ² 1.234, p 0.2665, V 0.091', () => {
+  it('Edad × formación: χ² de Pearson (regla única A16); Yates 1.234 solo como referencia', () => {
     const p = resultado('edad-formacion');
     expect(p?.tabla.observadas).toEqual([[42, 27], [56, 23]]);
-    expect(p?.metodoOficial).toBe('yates');
-    expect(redondear(p?.estadisticoOficial ?? 0, 3)).toBe(1.234);
-    expect(redondear(p?.pValorOficial ?? 0, 4)).toBe(0.2665);
-    expect(redondear(p?.vCramer ?? 0, 3)).toBe(0.091);
+    expect(p?.metodoOficial).toBe('chi2');
+    expect(p?.estadisticoOficial).toBe(p?.sinCorreccion.estadistico);
+    expect(redondear(p?.yates?.estadistico ?? 0, 3)).toBe(1.234);
+    expect(redondear(p?.yates?.pValor ?? 0, 4)).toBe(0.2665);
+    expect(p?.rechazaH0).toBe(false);
   });
 
-  it('V de Cramér del informe: 0.15 (nivel × financiamiento) y 0.21 (sector × remuneración)', () => {
-    expect(redondear(resultado('nivel-financiamiento')?.vCramer ?? 0, 2)).toBe(0.15);
-    expect(redondear(resultado('sector-remuneracion')?.vCramer ?? 0, 2)).toBe(0.21);
+  it('V de Cramér con el χ² de Pearson (regla única A16): 0.19 (nivel × financiamiento) y 0.24 (sector × remuneración)', () => {
+    expect(redondear(resultado('nivel-financiamiento')?.vCramer ?? 0, 2)).toBe(0.19);
+    expect(redondear(resultado('sector-remuneracion')?.vCramer ?? 0, 2)).toBe(0.24);
   });
 
   it('mapa de calor área × institución (Figura 7)', () => {
@@ -295,7 +298,7 @@ describe('Mercado laboral – empleadores (Figuras 12 a 15)', () => {
     expect([e.contrato5.n, redondear(e.contrato5.porcentaje, 1)]).toEqual([41, 80.4]);
     expect(e.posibilidad.filas.map((f) => f.n)).toEqual([15, 26, 10]);
     expect(e.niveles.filas.map((f) => f.n)).toEqual([37, 4, 8, 2]);
-    expect(e.cargos.filas.map((f) => f.n)).toEqual([36, 26, 22, 20, 16, 11, 7]);
+    expect(e.cargos.filas.map((f) => f.n)).toEqual([36, 26, 22, 20, 16, 11, 7, 0]);
     expect(e.rubros.filas[0]).toMatchObject({ categoria: 'Desarrollo de software', n: 21 });
   });
 

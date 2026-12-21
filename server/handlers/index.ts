@@ -6,7 +6,7 @@
  * (requiereSesion + requiereAdmin).
  */
 
-import { actualizarUsuario, eliminarUsuario, listarUsuarios, resumen } from './admin';
+import { actualizarUsuario, cambiarEstadoEnvio, eliminarEnvio, eliminarUsuario, listarEnvios, listarUsuarios, resumen } from './admin';
 import { login, logout, registro, yo } from './auth';
 import { crearEmpleador, listarEmpleadores, listarItemsEmpleadores } from './empleadores';
 import { health } from './health';
@@ -27,7 +27,9 @@ export const RUTAS: Record<string, ManejadoresRuta> = {
   '/api/items-empleadores': { acceso: 'sesion', GET: listarItemsEmpleadores },
   '/api/admin/usuarios': { acceso: 'admin', GET: listarUsuarios },
   '/api/admin/usuarios/:id': { acceso: 'admin', PATCH: actualizarUsuario, DELETE: eliminarUsuario },
-  '/api/admin/resumen': { acceso: 'admin', GET: resumen }
+  '/api/admin/resumen': { acceso: 'admin', GET: resumen },
+  '/api/admin/envios': { acceso: 'admin', GET: listarEnvios },
+  '/api/admin/envios/:tipo/:id': { acceso: 'admin', PATCH: cambiarEstadoEnvio, DELETE: eliminarEnvio }
 };
 
 export { despachar } from './tipos';

@@ -56,6 +56,10 @@ function intensidad(v: number): string {
 /** Una línea con la decisión estadística del resultado oficial. */
 function textoDecision(p: PruebaIndependencia, def?: DefinicionPrueba): string {
   const variables = def ? unirDos(def.variableFilas.toLowerCase(), def.variableColumnas.toLowerCase()) : 'las variables';
+  // Sin la condición de Cochran no se concluye nada (plan de mejoras, A16 y A17).
+  if (!p.aproximacionAdecuada) {
+    return `No se saca conclusión: la tabla no cumple la regla de Cochran (${textoP(p.pValorOficial)} solo es referencial). Hay que agrupar categorías y volver a probar.`;
+  }
   return p.rechazaH0
     ? `Se rechaza H₀ (${textoP(p.pValorOficial)} < ${ALFA}): hay asociación entre ${variables}, de intensidad ${intensidad(p.vCramer)} (V = ${num(p.vCramer, 3)}).`
     : `No se rechaza H₀ (${textoP(p.pValorOficial)} ≥ ${ALFA}): no hay evidencia de asociación entre ${variables}.`;
@@ -66,7 +70,7 @@ function textoEsperadas(p: PruebaIndependencia): string | null {
   const { celdasEsperadaMenor5: k, totalCeldas, esperadaMinima } = p.sinCorreccion;
   if (k === 0) return null;
   const celdas = `${k} de ${totalCeldas} celdas ${k === 1 ? 'tiene' : 'tienen'} frecuencia esperada menor que 5 (mínima ${num(esperadaMinima, 2)})`;
-  if (p.es2x2) return `${celdas}: por eso el resultado oficial es la prueba exacta de Fisher.`;
+  if (p.es2x2) return `${celdas}: por eso el resultado oficial es la prueba exacta de Fisher (Yates solo como referencia).`;
   return p.aproximacionAdecuada
     ? `${celdas}; son como máximo el 20% de las celdas, así que la aproximación chi-cuadrado es aceptable.`
     : `${celdas}; superan el 20% de las celdas y el resultado chi-cuadrado no es confiable. Conviene agrupar categorías.`;
@@ -92,7 +96,7 @@ export const TabChiSquareAnalysis: React.FC<TabChiSquareAnalysisProps> = ({ titu
     <div className="space-y-10">
       <EncabezadoPagina
         titulo="Pruebas de independencia"
-        descripcion={`Chi-cuadrado sobre tablas cruzadas de la base, con α = ${ALFA}. En tablas 2×2 el resultado oficial es Fisher si alguna frecuencia esperada es menor que 5 y, si no, chi-cuadrado con corrección de Yates.`}
+        descripcion={`Chi-cuadrado sobre tablas cruzadas de la base, con α = ${ALFA}. Regla única, la misma del informe: χ² de Pearson (sin corrección) si todas las frecuencias esperadas son ≥ 5; en tablas 2×2 con alguna E < 5, prueba exacta de Fisher; en tablas mayores que no cumplen Cochran no se concluye y hay que agrupar categorías. Cada prueba muestra sus tablas observada y esperada.`}
       />
 
       <Seccion titulo="Resumen de las pruebas">
@@ -213,7 +217,7 @@ function TablaResumen({
                 <td className={celda(oficial === 'fisher')}>{prueba?.fisher ? pValor(prueba.fisher.pValor) : '—'}</td>
                 <td className="py-2.5 px-3 text-right">{num(prueba?.vCramer, 3)}</td>
                 <td className="py-2.5 pl-3 text-slate-900 whitespace-nowrap">
-                  {!prueba ? '—' : prueba.rechazaH0 ? 'Se rechaza H₀' : 'No se rechaza H₀'}
+                  {!prueba ? '—' : !prueba.aproximacionAdecuada ? 'Agrupar categorías' : prueba.rechazaH0 ? 'Se rechaza H₀' : 'No se rechaza H₀'}
                 </td>
               </tr>
             );

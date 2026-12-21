@@ -6,7 +6,7 @@ import { aCSV, aXlsx, filasEmpleadores, filasResultados, filasTitulados } from '
 import { importarArchivo } from './importador';
 
 const leer = (b: Buffer) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
-const base = await importarArchivo(leer(readFileSync(resolve(import.meta.dirname, '../../public/data/Base_Limpia_Titulados_Empleadores.xlsx'))), 'base.xlsx');
+const base = await importarArchivo(leer(readFileSync(resolve(import.meta.dirname, '../../tests/fixtures/base_congelada_148.xlsx'))), 'base.xlsx');
 const titulados = base.titulados ?? [];
 const empleadores = base.empleadores ?? [];
 

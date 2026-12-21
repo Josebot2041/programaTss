@@ -5,10 +5,14 @@
  */
 
 import express from 'express';
+import helmet from 'helmet';
 import path from 'path';
 import { RUTAS, type Acceso, type Manejador } from './handlers';
 import type { Metodo } from './handlers/tipos';
-import { cerrarSesion, crearLimiteLogin, crearMiddlewareSesion, enProduccion, iniciarSesion, requiereAdmin, requiereSesion } from './sesion';
+import { cerrarSesion, crearLimiteEnvios, crearLimiteLogin, crearMiddlewareSesion, enProduccion, iniciarSesion, requiereAdmin, requiereSesion } from './sesion';
+
+/** Base oficial (microdatos): fuera de public/, solo se entrega a administradores (plan de mejoras, A03 y A13). */
+export const RUTA_BASE_PRIVADA = path.join(process.cwd(), 'data', 'privado', 'Base_Limpia_Titulados_Empleadores.xlsx');
 
 /** Primer valor de cada parámetro de la URL (?a=1&a=2 → a: '1'). */
 function parametros(query: express.Request['query']): Record<string, string> {
@@ -46,6 +50,23 @@ const METODOS: Record<Metodo, 'get' | 'post' | 'patch' | 'delete'> = { GET: 'get
 export function crearApp() {
   const app = express();
   app.disable('x-powered-by');
+  // Cabeceras de seguridad (plan de mejoras, A13). La CSP permite los estilos en línea de Recharts.
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          imgSrc: ["'self'", 'data:', 'blob:'],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          scriptSrc: ["'self'"],
+          connectSrc: ["'self'"],
+          objectSrc: ["'none'"],
+          frameAncestors: ["'none'"]
+        }
+      },
+      crossOriginEmbedderPolicy: false
+    })
+  );
   // En producción la app corre detrás de un proxy HTTPS: req.ip y la cookie Secure dependen de esto.
   if (enProduccion()) app.set('trust proxy', 1);
   // Una encuesta ocupa pocos KB; se rechazan cuerpos más grandes.
@@ -57,6 +78,14 @@ export function crearApp() {
   });
   app.use('/api', crearMiddlewareSesion());
   app.post('/api/auth/login', crearLimiteLogin());
+  const limiteEnvios = crearLimiteEnvios();
+  app.post('/api/titulados/enviar', limiteEnvios);
+  app.post('/api/empleadores/enviar', limiteEnvios);
+  // Descarga de la base oficial: solo administradores; nunca como archivo estático público.
+  app.get('/api/admin/base', requiereSesion, requiereAdmin, (_req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.download(RUTA_BASE_PRIVADA, 'Base_Limpia_Titulados_Empleadores.xlsx');
+  });
 
   for (const [ruta, { acceso, ...manejadores }] of Object.entries(RUTAS)) {
     for (const [metodo, manejador] of Object.entries(manejadores) as Array<[Metodo, Manejador]>) {
@@ -71,7 +100,13 @@ export function crearApp() {
   if (enProduccion()) {
     const distPath = path.join(process.cwd(), 'dist');
     app.use(express.static(distPath));
-    app.use((_req, res) => {
+    app.use((req, res) => {
+      // Una ruta con extensión (p. ej. /data/Base_Limpia….xlsx) que no existe en dist es un 404,
+      // no la portada: así ningún archivo de datos se confunde con la aplicación (A03, A13).
+      if (/\.[a-z0-9]+$/i.test(req.path)) {
+        res.status(404).type('text/plain').send('No encontrado');
+        return;
+      }
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
