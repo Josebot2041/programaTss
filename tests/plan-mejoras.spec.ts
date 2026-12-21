@@ -114,7 +114,7 @@ test('A12/A13 · sin consentimiento no se envía; con consentimiento queda pendi
   const r = await respuesta;
   expect(r.status()).toBe(201);
   idEnvio = Number((await r.json()).id);
-  await expect(page.getByText('Queda pendiente de revisión')).toBeVisible();
+  await expect(page.getByText(/Gracias: se registró su encuesta .* Queda pendiente de revisión/)).toBeVisible();
   await expect(page.getByRole('button', { name: /Ver el perfil/ })).toHaveCount(0);
   await captura(page, 'E06_envio_pendiente_sin_enlace');
   const { rows } = await pool.query('SELECT estado, consentimiento_at FROM titulados WHERE id = $1', [idEnvio]);

@@ -42,7 +42,7 @@ redacción) se atienden en el Excel y el Word de la Actividad 5.
 ## Cómo correr las pruebas
 
 ```bash
-npm test                                              # 301 pruebas (unitarias + API con PostgreSQL)
+npm test                                              # 302 pruebas (unitarias + API con PostgreSQL)
 E2E_CANAL=chrome npx playwright test tests/plan-mejoras.spec.ts   # 5 pruebas de extremo a extremo
 npm run db:verificar                                  # base 179/78 idéntica al Excel
 ```

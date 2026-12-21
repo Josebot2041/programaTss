@@ -102,7 +102,7 @@ export const FormTituladosSurvey: React.FC<FormTituladosSurveyProps> = ({ onGuar
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      <EncabezadoPagina titulo="Encuesta a titulados" descripcion="Los campos con * son obligatorios. La respuesta se agrega a la base activa." />
+      <EncabezadoPagina titulo="Encuesta a titulados" descripcion="Los campos con * son obligatorios. Su respuesta es confidencial y queda pendiente de revisión antes de sumarse al estudio." />
 
       {guardado && (
         <Nota>
