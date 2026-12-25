@@ -242,7 +242,7 @@ describe('Escenarios de decisión: resultados y textos generados', () => {
       'IA e Ingeniería de Software alcanzan el mínimo de 15 inscritos en al menos el 80% de las réplicas; Redes de Datos y Seguridad necesita apoyo; conviene ofrecer Base de Datos y Robótica como módulos.'
     );
     // Generador de escenarios de período 2³² (A15, Anexo F): cada ejecución usa menos del 10 %
-    expect(t).toContain('Números usados 40 000 / 4 294 967 296');
+    expect(t).toContain('Números usados 50 000 / 4 294 967 296');
     expect(t).toContain('base: 122 de 147');
     expect(t).toContain('base: 38 de 123');
   });
@@ -258,8 +258,8 @@ describe('Escenarios de decisión: resultados y textos generados', () => {
 
   it('C: inserción rápida', () => {
     const t = vista('C');
-    expect(t).toContain('La inserción en 4 meses o menos sube de 76.1% a 87.8% (+11.6 puntos).');
-    expect(t).toContain('Números usados 80 000 / 4 294 967 296');
+    expect(t).toContain('La inserción en 4 meses o menos sube de 76.1% a 87.8% (+11.7 puntos).');
+    expect(t).toContain('Números usados 100 000 / 4 294 967 296');
   });
 
   it('generador: validación calculada', () => {

@@ -47,7 +47,7 @@ const OfficialReportModal = lazy(() => import('./components/OfficialReportModal'
 
 const PESTANAS = [
   'inicio_publico', 'login', 'overview', 'estrategia', 'titulados', 'mercado', 
-  'curriculo', 'estadistica', 'simulacion', 'encuesta_titulados', 'encuesta_empleadores', 'encuestas',
+  'curriculo', 'estadistica', 'simulacion', 'encuesta_titulados', 'encuesta_empleadores',
   ...NAVEGACION_ADMIN.items.map((i) => i.id)
 ];
 
@@ -76,7 +76,7 @@ const PantallaInicioPublica = ({ onNavigate }: { onNavigate: (tab: string) => vo
         Herramienta de Colección de Datos
       </h1>
       <p className="text-slate-600 mb-10 text-center">
-        Proceso de Acreditación ARCUSUR - Ingeniería de Sistemas
+        Proceso de Acreditación ARCU-SUR - Ingeniería de Sistemas
       </p>
 
       <div className="flex items-center justify-center w-full max-w-6xl gap-8">
@@ -266,14 +266,10 @@ export default function App() {
     return () => document.removeEventListener('visibilitychange', alVolver);
   }, [hayDatos, fuente, cargarBase]);
 
-  const guardarYRecargar = async <T,>(guardar: () => Promise<ResultadoGuardado<T>>): Promise<ResultadoGuardado<T>> => {
-    const r = await guardar();
-    if (r.ok) await cargarBase(true);
-    return r;
-  };
-  // Los envíos quedan 'pendientes' (fuera de la base oficial): no hace falta recargar los análisis.
-  const handleGuardarTitulado = (b: BorradorTitulado, envio: DatosEnvio) => guardarYRecargar(() => guardarTitulado(b, envio));
-  const handleGuardarEmpleador = (b: BorradorEmpleador, envio: DatosEnvio) => guardarYRecargar(() => guardarEmpleador(b, envio));
+  // Los envíos quedan 'pendientes' (fuera de la base oficial): no se recarga la base al enviar
+  // (además evita disparar GET /api/titulados con 401 desde los formularios públicos sin sesión).
+  const handleGuardarTitulado = (b: BorradorTitulado, envio: DatosEnvio): Promise<ResultadoGuardado<Titulado>> => guardarTitulado(b, envio);
+  const handleGuardarEmpleador = (b: BorradorEmpleador, envio: DatosEnvio): Promise<ResultadoGuardado<Empleador>> => guardarEmpleador(b, envio);
 
   if (usuario === undefined) {
     return (
@@ -373,6 +369,25 @@ export default function App() {
         />
 
         <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+          {avisoPermisos && (
+            <div
+              role="alert"
+              className="mb-6 flex items-start justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+            >
+              <div className="flex items-start gap-2.5">
+                <ShieldAlert className="w-4 h-4 mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
+                <span>{avisoPermisos}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAvisoPermisos(undefined)}
+                aria-label="Cerrar aviso"
+                className="p-0.5 text-amber-700 hover:text-amber-950"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
           <Suspense fallback={<p className="text-sm text-slate-500">Cargando…</p>}>
             {activeTab === 'overview' && <TabOverview titulados={titulados} empleadores={empleadores} onNavigate={irA} />}
             {activeTab === 'titulados' && <TabProfileGraduates titulados={titulados} />}
@@ -380,7 +395,7 @@ export default function App() {
             {activeTab === 'curriculo' && <TabCurriculumEvaluation titulados={titulados} empleadores={empleadores} />}
             {activeTab === 'estadistica' && <TabChiSquareAnalysis titulados={titulados} />}
             {activeTab === 'simulacion' && <TabSimulationEngine titulados={titulados} />}
-            {activeTab === 'encuestas' && (
+            {esAdmin && activeTab === 'encuestas' && (
               <TabSurveysCollection
                 titulados={titulados}
                 empleadores={empleadores}

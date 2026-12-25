@@ -70,6 +70,7 @@ export const NAVEGACION_ADMIN: NavSection = {
     { id: 'admin', label: 'Panel de control', icon: Gauge },
     { id: 'admin_usuarios', label: 'Usuarios', icon: Users },
     { id: 'admin_envios', label: 'Envíos por revisar', icon: Inbox },
+    { id: 'encuestas', label: 'Importar y bitácora', icon: Database },
     { id: 'admin_titulados', label: 'Titulados', icon: GraduationCap },
     { id: 'admin_empleadores', label: 'Empleadores', icon: Building2 },
     { id: 'admin_dashboard', label: 'Dashboard', icon: LineChart }

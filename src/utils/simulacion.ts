@@ -526,10 +526,10 @@ export function validarGenerador(semilla: number, muestra = 10000): ValidacionGe
 
 /** Supuestos del informe y semillas fijas: valores iniciales de la pestaña y del informe PDF. */
 export const SUPUESTOS_INFORME: { A: SupuestosA; B: SupuestosB; C: SupuestosC } = {
-  A: { poblacion: 1000, replicas: 40, conversion: 0.35, umbral: 15, semilla: 45217 },
+  A: { poblacion: 1000, replicas: 50, conversion: 0.35, umbral: 15, semilla: 45217 },
   // Escenario B con los parámetros del informe 2 (A15): 50 réplicas y P(inscribirse sin beca) = 10 %.
   B: { poblacion: 1000, replicas: 50, conversion: 0.35, probSinBeca: 0.1, multiplicadorBeca: 2, metaBecas: 0.3, semilla: 78901 },
-  C: { poblacion: 1000, replicas: 40, reduccion: 0.5, semilla: 24680 }
+  C: { poblacion: 1000, replicas: 50, reduccion: 0.5, semilla: 24680 }
 };
 
 /** Áreas y tiempos en el orden del catálogo (para las etiquetas de la interfaz). */

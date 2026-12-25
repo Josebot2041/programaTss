@@ -178,10 +178,10 @@ export const INFO_INSTITUCIONAL = {
   integrantes: [
     'Aguilar Condori Alvaro',
     'Choque Calle Gabriel',
-    'Muraña Mamani Jose'
+    'José Muraña Mamani'
   ],
   docente: 'Ing. Henrry Frank Villarroel Tapia',
-  fecha: 'Octubre de 2026',
+  fecha: 'Diciembre de 2026',
   ubicacion: 'Cochabamba – Bolivia',
   cartas: [
     {

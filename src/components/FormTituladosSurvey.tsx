@@ -13,6 +13,7 @@ import {
   SATISFACCIONES_NEGOCIO,
   ASIGNATURAS_NO_UTILES,
   ASIGNATURAS_VENTAJA,
+  etiquetaAsignatura,
   CARGOS_TITULADO,
   EDADES,
   FINANCIAMIENTOS,
@@ -230,12 +231,14 @@ export const FormTituladosSurvey: React.FC<FormTituladosSurveyProps> = ({ onGuar
             opciones={ASIGNATURAS_VENTAJA}
             seleccion={b.asignaturas_ventaja}
             onCambiar={(v) => set('asignaturas_ventaja', v)}
+            etiquetaOpcion={etiquetaAsignatura}
           />
           <CampoCasillas
             etiqueta="Asignaturas de poca utilidad en su trabajo"
             opciones={ASIGNATURAS_NO_UTILES}
             seleccion={b.asignaturas_no_utiles}
             onCambiar={(v) => set('asignaturas_no_utiles', v)}
+            etiquetaOpcion={etiquetaAsignatura}
           />
         </GrupoFormulario>
 

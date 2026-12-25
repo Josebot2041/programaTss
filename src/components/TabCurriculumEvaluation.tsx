@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Empleador, Titulado } from '../types';
-import { LIKERT_EMPLEADOR, LIKERT_TITULADOS } from '../data/catalogos';
+import { etiquetaAsignatura, LIKERT_EMPLEADOR, LIKERT_TITULADOS } from '../data/catalogos';
 import { AFIRMACIONES_EMPLEADORES, AFIRMACIONES_RADAR, NOMBRE_CORTO_AFIRMACION } from '../data/strategicPlan';
 import {
   analizarAspectosFormacion,
@@ -190,23 +190,23 @@ export const TabCurriculumEvaluation: React.FC<TabCurriculumEvaluationProps> = (
             titulo="Ventaja competitiva"
             interpretacion={
               mayor(aspectos.asignaturasVentaja)
-                ? `${mayor(aspectos.asignaturasVentaja).categoria} es la más mencionada (${pct(mayor(aspectos.asignaturasVentaja).porcentaje)}).`
+                ? `${etiquetaAsignatura(mayor(aspectos.asignaturasVentaja).categoria)} es la más mencionada (${pct(mayor(aspectos.asignaturasVentaja).porcentaje)}).`
                 : undefined
             }
             fuente={fuenteTitulados}
           >
-            <BarrasHorizontales datos={barras(aspectos.asignaturasVentaja)} anchoEtiquetas={230} />
+            <BarrasHorizontales datos={barras(aspectos.asignaturasVentaja).map((d) => ({ ...d, categoria: etiquetaAsignatura(d.categoria) }))} anchoEtiquetas={230} />
           </Panel>
           <Panel
             titulo="Poca utilidad"
             interpretacion={
               mayor(aspectos.asignaturasNoUtiles)
-                ? `${mayor(aspectos.asignaturasNoUtiles).categoria} es la menos útil para el ${pct(mayor(aspectos.asignaturasNoUtiles).porcentaje)}.`
+                ? `${etiquetaAsignatura(mayor(aspectos.asignaturasNoUtiles).categoria)} es la menos útil para el ${pct(mayor(aspectos.asignaturasNoUtiles).porcentaje)}.`
                 : undefined
             }
             fuente={fuenteTitulados}
           >
-            <BarrasHorizontales datos={barras(aspectos.asignaturasNoUtiles)} anchoEtiquetas={230} color="#4B5563" />
+            <BarrasHorizontales datos={barras(aspectos.asignaturasNoUtiles).map((d) => ({ ...d, categoria: etiquetaAsignatura(d.categoria) }))} anchoEtiquetas={230} color="#4B5563" />
           </Panel>
         </div>
       </Seccion>

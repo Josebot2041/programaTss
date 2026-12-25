@@ -205,6 +205,15 @@ export const ASIGNATURAS_NO_UTILES = [
   'Programación Funcional'
 ] as const;
 
+/** Etiquetas corregidas para presentación sin alterar claves internas de BD/Excel. */
+export const ETIQUETA_ASIGNATURA: Record<string, string> = {
+  'Redes de Computadora': 'Redes de Computadoras',
+  'Web Semánticas': 'Web Semántica',
+  'Tecnología Redes Avanzadas': 'Tecnología de Redes Avanzadas'
+};
+
+export const etiquetaAsignatura = (nombre: string): string => ETIQUETA_ASIGNATURA[nombre] ?? nombre;
+
 // ---------------------------------------------------------------------------
 // Empleadores
 // ---------------------------------------------------------------------------

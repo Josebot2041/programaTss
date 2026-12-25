@@ -209,12 +209,14 @@ export function CampoCasillas<T extends string>({
   etiqueta,
   opciones,
   seleccion,
-  onCambiar
+  onCambiar,
+  etiquetaOpcion
 }: {
   etiqueta: string;
   opciones: readonly T[];
   seleccion: T[];
   onCambiar: (v: T[]) => void;
+  etiquetaOpcion?: (opcion: T) => string;
 }) {
   return (
     <fieldset>
@@ -227,7 +229,7 @@ export function CampoCasillas<T extends string>({
               checked={seleccion.includes(o)}
               onChange={() => onCambiar(seleccion.includes(o) ? seleccion.filter((x) => x !== o) : [...seleccion, o])}
             />
-            {o}
+            {etiquetaOpcion ? etiquetaOpcion(o) : o}
           </label>
         ))}
       </div>
