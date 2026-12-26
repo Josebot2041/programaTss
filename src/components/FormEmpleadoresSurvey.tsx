@@ -16,8 +16,8 @@ import type { DatosEnvio, ResultadoGuardado } from '../utils/api';
 import { validarEnvioPublico } from '../utils/envioPublico';
 import { BloquePrivacidad, ENVIO_VACIO } from './ui/Privacidad';
 import { BORRADOR_EMPLEADOR_VACIO, siguienteId, validarEmpleador, type BorradorEmpleador, type Errores } from '../utils/validacion';
-import { EncabezadoPagina, Nota } from './ui/Estructura';
-import { BarraProgresoPasos, MatrizLikert, PiePasos, useBorradorLocal, type PasoEncuesta } from './ui/EncuestaWizard';
+import { Nota } from './ui/Estructura';
+import { BannerEncuesta, BarraProgresoPasos, MatrizLikert, PiePasos, useBorradorLocal, type PasoEncuesta } from './ui/EncuestaWizard';
 import { CampoCasillas, CampoSelect, CampoTexto, GrupoFormulario } from './ui/Formulario';
 
 interface FormEmpleadoresSurveyProps {
@@ -181,9 +181,13 @@ export const FormEmpleadoresSurvey: React.FC<FormEmpleadoresSurveyProps> = ({
 
   return (
     <div className="max-w-4xl mx-auto space-y-5">
-      <EncabezadoPagina
+      <BannerEncuesta
         titulo="Encuesta a empleadores"
-        descripcion="La Carrera de Ingeniería de Sistemas (FCyT - UMSS) recopila la percepción del sector empleador sobre el desempeño, competencias y formación de sus titulados para el proceso de autoevaluación ARCU-SUR. Los resultados se presentan de forma agregada y confidencial."
+        parrafos={[
+          'La Carrera de Ingeniería de Sistemas de la Facultad de Ciencias y Tecnología (UMSS), en el marco de su proceso de Autoevaluación Académica, desarrolla la etapa de recopilación de información primaria mediante la aplicación del presente cuestionario dirigido a empleadores de profesionales titulados de la Carrera.',
+          'El objetivo de esta encuesta es conocer la percepción del sector empleador respecto al desempeño profesional, competencias, capacidades y formación académica de los Ingenieros de Sistemas titulados por la Universidad Mayor de San Simón, con la finalidad de identificar fortalezas y oportunidades de mejora en el proceso formativo de la Carrera.'
+        ]}
+        nota="La información proporcionada será utilizada exclusivamente con fines académicos e institucionales, garantizando la confidencialidad de las respuestas: los resultados se presentan solo de forma agregada y los datos de contacto no se publican."
       />
 
       {guardado && (

@@ -37,8 +37,8 @@ import {
 import type { DatosEnvio, ResultadoGuardado } from '../utils/api';
 import { validarEnvioPublico } from '../utils/envioPublico';
 import { BORRADOR_TITULADO_VACIO, siguienteId, validarTitulado, type BorradorTitulado, type Errores } from '../utils/validacion';
-import { EncabezadoPagina, Nota } from './ui/Estructura';
-import { BarraProgresoPasos, PiePasos, useBorradorLocal, type PasoEncuesta } from './ui/EncuestaWizard';
+import { Nota } from './ui/Estructura';
+import { BannerEncuesta, BarraProgresoPasos, PiePasos, useBorradorLocal, type PasoEncuesta } from './ui/EncuestaWizard';
 import { CampoCasillas, CampoOpciones, CampoSelect, CampoTexto, GrupoFormulario } from './ui/Formulario';
 import { BloquePrivacidad, ENVIO_VACIO } from './ui/Privacidad';
 
@@ -250,9 +250,12 @@ export const FormTituladosSurvey: React.FC<FormTituladosSurveyProps> = ({
 
   return (
     <div className="max-w-4xl mx-auto space-y-5">
-      <EncabezadoPagina
-        titulo="Encuesta de opinión a titulados de Ingeniería de Sistemas"
-        descripcion="Estimado/a Ingeniero/a: la Carrera de Ingeniería de Sistemas (FCyT - UMSS) está en proceso de autoevaluación para el Plan de Desarrollo Estratégico en el marco de la acreditación ARCU-SUR. Los campos con * son obligatorios y su respuesta es confidencial."
+      <BannerEncuesta
+        titulo="Encuesta de opinión a titulados de Ingeniería en Sistemas"
+        parrafos={[
+          'Estimad@ Ingenier@: La Carrera de Ingeniería en Sistemas está en proceso de Autoevaluación para la elaboración de un PLAN DE DESARROLLO ESTRATÉGICO en el marco de una futura postulación de acreditación ante el ARCUSUR. Le agradecemos su colaboración.'
+        ]}
+        nota="Cuando envíe este formulario, no recopilará automáticamente sus detalles, como el nombre y la dirección de correo electrónico, a menos que lo proporcione usted mismo."
       />
 
       {guardado && (

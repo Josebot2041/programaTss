@@ -13,6 +13,29 @@ export interface PasoEncuesta {
   descripcion?: string;
 }
 
+/** Cabecera institucional oscura para la presentación de las encuestas públicas. */
+export function BannerEncuesta({
+  titulo,
+  parrafos,
+  nota
+}: {
+  titulo: string;
+  parrafos: string[];
+  nota?: string;
+}) {
+  return (
+    <header className="rounded-lg bg-[#425372] text-white p-6 sm:p-7 space-y-3 shadow-xs">
+      <h1 className="text-xl sm:text-2xl font-bold tracking-tight uppercase">{titulo}</h1>
+      <div className="space-y-3 text-sm sm:text-[15px] leading-relaxed text-slate-100">
+        {parrafos.map((p, i) => (
+          <p key={i}>{p}</p>
+        ))}
+        {nota && <p className="text-xs sm:text-sm text-slate-200/90 pt-1">{nota}</p>}
+      </div>
+    </header>
+  );
+}
+
 /** Hook para persistir un borrador en localStorage sin fallar si el navegador lo bloquea. */
 export function useBorradorLocal<T>(clave: string, inicial: T): [T, React.Dispatch<React.SetStateAction<T>>, () => void] {
   const [valor, setValor] = useState<T>(() => {
