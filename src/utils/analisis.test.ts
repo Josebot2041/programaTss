@@ -16,11 +16,16 @@ import {
   analizarPerfil,
   analizarValoracionTitulados,
   analizarVidaProfesional,
+  compararEmpleadoresTitulados,
+  construirTablasPorCapa,
+  construirTablaVariables,
+  frecuenciasVariable,
   indicesPorDimension,
   PRUEBAS_INDEPENDENCIA,
   tablaAreaInstitucion,
   tablaNivelFinanciamiento,
-  tablaSectorRemuneracion
+  tablaSectorRemuneracion,
+  VARIABLES_TITULADOS
 } from './analisis';
 import { histograma, pruebaIndependencia, redondear } from './estadistica';
 import { importarArchivo } from './importador';
@@ -311,5 +316,35 @@ describe('Mercado laboral – empleadores (Figuras 12 a 15)', () => {
 describe('Empleadores – Índice de acuerdo por dimensión (Tabla 8, Ecuación 2)', () => {
   it('64,4 / 65,6 / 43,8 / 34,5 (promedio de los índices por afirmación)', () => {
     expect(indicesPorDimension(empleadores).map((d) => redondear(d.indice ?? 0, 1))).toEqual([64.4, 65.6, 43.8, 34.5]);
+  });
+});
+
+describe('Exploradores libres y comparación empleadores vs. titulados', () => {
+  it('frecuenciasVariable calcula porcentajes sobre respondientes y promedio de marcas en múltiple', () => {
+    const vUtiles = VARIABLES_TITULADOS.find((v) => v.id === 'aspectos_utiles')!;
+    const res = frecuenciasVariable(titulados, vUtiles);
+    expect(res.multiple).toBe(true);
+    expect(res.respondieron).toBe(148);
+    expect(res.totalMarcas).toBe(337);
+    expect(redondear(res.promedioPorPersona, 2)).toBe(2.28);
+  });
+
+  it('construirTablaVariables y construirTablasPorCapa reproducen cruce y estratificación', () => {
+    const vNivel = VARIABLES_TITULADOS.find((v) => v.id === 'nivel_2')!;
+    const vFin = VARIABLES_TITULADOS.find((v) => v.id === 'financiamiento_2')!;
+    const vGen = VARIABLES_TITULADOS.find((v) => v.id === 'genero')!;
+    expect(construirTablaVariables(titulados, vNivel, vFin).observadas).toEqual([[63, 3], [27, 5]]);
+    const capas = construirTablasPorCapa(titulados, vNivel, vFin, vGen);
+    expect(capas.map((c) => c.capa)).toEqual(['Hombre', 'Mujer']);
+    expect(capas[0].tabla.total + capas[1].tabla.total).toBe(98);
+  });
+
+  it('compararEmpleadoresTitulados produce las 6 dimensiones con índices 0–100 y brechas', () => {
+    const comp = compararEmpleadoresTitulados(titulados, empleadores);
+    expect(comp).toHaveLength(6);
+    expect(redondear(comp[0].indiceEmpleadores ?? 0, 1)).toBe(72.6);
+    expect(redondear(comp[0].indiceTitulados ?? 0, 1)).toBe(59.4);
+    expect(redondear(comp[0].brecha ?? 0, 1)).toBe(13.2);
+    expect(comp[0].semaforo).toBe('moderada');
   });
 });

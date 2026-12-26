@@ -161,7 +161,9 @@ const COLUMNAS_TITULADO: ColumnaSimple[] = [
   texto('numero_empleos'),
   likert('satisfaccion_global'),
   likert('concordancia_formacion'),
-  texto('red_contactos')
+  texto('red_contactos'),
+  texto('telefono'),
+  texto('linkedin')
 ];
 
 const LISTAS_TITULADO: ColumnaLista[] = [
@@ -182,6 +184,7 @@ const COLUMNAS_EMPLEADOR: ColumnaSimple[] = [
   texto('nivel_demandado'),
   texto('medio_convocatoria'),
   texto('tendencias'),
+  texto('herramientas'),
   texto('habilidades')
 ];
 
@@ -295,8 +298,8 @@ export async function insertarEmpleador(db: pg.ClientBase, ids: Ids, e: Omit<Emp
 // ---------------------------------------------------------------------------
 
 /** Columnas de datos de las vistas (sin id, origen ni created_at): las del importador. */
-export const CAMPOS_TITULADO = COLUMNAS_TITULADOS.map((c) => c.nombre).filter((n) => n !== 'id');
-export const CAMPOS_EMPLEADOR = COLUMNAS_EMPLEADORES.map((c) => c.nombre).filter((n) => n !== 'id');
+export const CAMPOS_TITULADO = [...COLUMNAS_TITULADOS.map((c) => c.nombre).filter((n) => n !== 'id'), 'telefono', 'linkedin'];
+export const CAMPOS_EMPLEADOR = [...COLUMNAS_EMPLEADORES.map((c) => c.nombre).filter((n) => n !== 'id'), 'herramientas'];
 
 const CODIGOS = new Set(CODIGOS_ITEMS);
 

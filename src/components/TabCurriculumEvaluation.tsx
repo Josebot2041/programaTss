@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Download } from 'lucide-react';
 import { Empleador, Titulado } from '../types';
 import { etiquetaAsignatura, LIKERT_EMPLEADOR, LIKERT_TITULADOS } from '../data/catalogos';
 import { AFIRMACIONES_EMPLEADORES, AFIRMACIONES_RADAR, NOMBRE_CORTO_AFIRMACION } from '../data/strategicPlan';
@@ -6,10 +7,12 @@ import {
   analizarAspectosFormacion,
   analizarValoracionTitulados,
   codigoItem,
+  compararEmpleadoresTitulados,
   indicePorItem,
   indicesPorDimension,
   type CampoValoracion
 } from '../utils/analisis';
+import { exportarTablaXlsx } from '../utils/exportador';
 import type { TablaFrecuencias } from '../utils/estadistica';
 import { num, pct, porcentaje, unirLista } from '../utils/formato';
 import { COLOR_CATEGORIA } from '../ui/tema';
@@ -318,6 +321,96 @@ export const TabCurriculumEvaluation: React.FC<TabCurriculumEvaluationProps> = (
             />
           </Panel>
       </Seccion>
+
+      <ComparacionBrechas titulados={titulados} empleadores={empleadores} fuenteTitulados={fuenteTitulados} fuenteEmpleadores={fuenteEmpleadores} />
     </div>
   );
 };
+
+function ComparacionBrechas({
+  titulados,
+  empleadores,
+  fuenteTitulados,
+  fuenteEmpleadores
+}: {
+  titulados: Titulado[];
+  empleadores: Empleador[];
+  fuenteTitulados: string;
+  fuenteEmpleadores: string;
+}) {
+  const comparacion = useMemo(() => compararEmpleadoresTitulados(titulados, empleadores), [titulados, empleadores]);
+  const etiquetaSemaforo = {
+    alineado: 'Alineado (< 10)',
+    moderada: 'Brecha moderada (10–19)',
+    critica: 'Brecha crítica (≥ 20)'
+  } as const;
+
+  const exportar = () =>
+    void exportarTablaXlsx('comparacion-empleadores-titulados', 'Brechas 0-100', [
+      ['Dimensión', 'Empleadores (0-100)', 'n Emp.', 'Titulados (0-100)', 'n Tit.', 'Brecha (Emp - Tit)', 'Estado'],
+      ...comparacion.map((c) => [
+        c.nombre,
+        c.indiceEmpleadores === null ? '' : Number(c.indiceEmpleadores.toFixed(1)),
+        c.nEmpleadores,
+        c.indiceTitulados === null ? '' : Number(c.indiceTitulados.toFixed(1)),
+        c.nTitulados,
+        c.brecha === null ? '' : Number(c.brecha.toFixed(1)),
+        c.semaforo ? etiquetaSemaforo[c.semaforo] : ''
+      ])
+    ]);
+
+  return (
+    <Seccion
+      titulo="Comparación empleadores vs. titulados (índice 0 a 100)"
+      descripcion="Contrasta percepciones equivalentes en una escala común 0–100 (brecha = empleadores − titulados; semáforo: < 10 alineado, 10–19 moderada, ≥ 20 crítica)."
+    >
+      <div className="flex justify-end mb-2">
+        <button
+          type="button"
+          onClick={exportar}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded hover:bg-slate-50"
+        >
+          <Download className="w-3.5 h-3.5" aria-hidden="true" />
+          Exportar Excel
+        </button>
+      </div>
+      <Panel titulo="Brechas por dimensión" fuente={`${fuenteEmpleadores}; ${fuenteTitulados}`}>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm tabular-nums">
+            <thead>
+              <tr className="border-b border-slate-200 text-slate-600">
+                <th className="py-2 pr-3 text-left font-medium">Dimensión</th>
+                <th className="py-2 px-2 text-right font-medium">Empleadores</th>
+                <th className="py-2 px-2 text-right font-medium">Titulados</th>
+                <th className="py-2 px-2 text-right font-medium">Brecha</th>
+                <th className="py-2 pl-3 text-left font-medium">Semáforo</th>
+              </tr>
+            </thead>
+            <tbody>
+              {comparacion.map((c) => (
+                <tr key={c.id} className="border-b border-slate-100 last:border-0">
+                  <td className="py-2 pr-3">
+                    <div className="font-medium text-slate-900">{c.nombre}</div>
+                    <div className="text-xs text-slate-500">
+                      {c.etiquetaEmpleadores} vs. {c.etiquetaTitulados}
+                    </div>
+                  </td>
+                  <td className="py-2 px-2 text-right">{c.indiceEmpleadores === null ? '—' : num(c.indiceEmpleadores, 1)}</td>
+                  <td className="py-2 px-2 text-right">{c.indiceTitulados === null ? '—' : num(c.indiceTitulados, 1)}</td>
+                  <td className="py-2 px-2 text-right font-medium">
+                    {c.brecha === null ? '—' : `${c.brecha > 0 ? '+' : ''}${num(c.brecha, 1)}`}
+                  </td>
+                  <td className="py-2 pl-3 text-xs font-medium">
+                    {c.semaforo === 'alineado' && <span className="text-emerald-700">{etiquetaSemaforo.alineado}</span>}
+                    {c.semaforo === 'moderada' && <span className="text-amber-700">{etiquetaSemaforo.moderada}</span>}
+                    {c.semaforo === 'critica' && <span className="text-resalte">{etiquetaSemaforo.critica}</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+    </Seccion>
+  );
+}

@@ -4,10 +4,14 @@
  */
 
 import {
+  ACTIVIDADES,
   ANIO_TITULACION_MAX,
   ANIO_TITULACION_MIN,
   ANTIGUEDADES,
   AREAS_POSGRADO,
+  ASPECTOS_MEJORAR,
+  ASPECTOS_UTILES,
+  DEPARTAMENTOS,
   ENTREGABLES_NEGOCIO,
   FINANCIAMIENTOS_NEGOCIO,
   IMPORTANCIAS_FORMACION,
@@ -61,16 +65,20 @@ export type BorradorTitulado = Borrador<{
   nivel_realizado: NonNullable<Titulado['nivel_realizado']>;
   lugar_realizado: NonNullable<Titulado['lugar_realizado']>;
   financiamiento: NonNullable<Titulado['financiamiento']>;
+  programa: string;
   interes_posgrado: NonNullable<Titulado['interes_posgrado']>;
   area_interes: NonNullable<Titulado['area_interes']>;
   institucion_preferida: NonNullable<Titulado['institucion_preferida']>;
   situacion_laboral: Titulado['situacion_laboral'];
+  empresa: string;
   sector: NonNullable<Titulado['sector']>;
   rubro: NonNullable<Titulado['rubro']>;
+  departamento: NonNullable<Titulado['departamento']>;
   cargo: NonNullable<Titulado['cargo']>;
   remuneracion: NonNullable<Titulado['remuneracion']>;
   antiguedad_trabajo: NonNullable<Titulado['antiguedad_trabajo']>;
   medio_obtencion: NonNullable<Titulado['medio_obtencion']>;
+  primer_empleo: NonNullable<Titulado['primer_empleo']>;
   tiempo_primer_empleo: NonNullable<Titulado['tiempo_primer_empleo']>;
   numero_empleos: NonNullable<Titulado['numero_empleos']>;
   origen_emprendimiento: NonNullable<Titulado['origen_emprendimiento']>;
@@ -84,7 +92,13 @@ export type BorradorTitulado = Borrador<{
   concordancia_formacion: Likert;
   pertinencia_labores: Likert;
   opinion_posgrado_fcyt: Likert;
+  red_contactos: NonNullable<Titulado['red_contactos']>;
+  telefono: string;
+  linkedin: string;
 }> & {
+  actividades: Titulado['actividades'];
+  aspectos_utiles: Titulado['aspectos_utiles'];
+  aspectos_mejorar: Titulado['aspectos_mejorar'];
   asignaturas_ventaja: Titulado['asignaturas_ventaja'];
   asignaturas_no_utiles: Titulado['asignaturas_no_utiles'];
 };
@@ -99,16 +113,20 @@ export const BORRADOR_TITULADO_VACIO: BorradorTitulado = {
   nivel_realizado: '',
   lugar_realizado: '',
   financiamiento: '',
+  programa: '',
   interes_posgrado: '',
   area_interes: '',
   institucion_preferida: '',
   situacion_laboral: '',
+  empresa: '',
   sector: '',
   rubro: '',
+  departamento: '',
   cargo: '',
   remuneracion: '',
   antiguedad_trabajo: '',
   medio_obtencion: '',
+  primer_empleo: '',
   tiempo_primer_empleo: '',
   numero_empleos: '',
   origen_emprendimiento: '',
@@ -122,6 +140,12 @@ export const BORRADOR_TITULADO_VACIO: BorradorTitulado = {
   concordancia_formacion: '',
   pertinencia_labores: '',
   opinion_posgrado_fcyt: '',
+  red_contactos: '',
+  telefono: '',
+  linkedin: '',
+  actividades: [],
+  aspectos_utiles: [],
+  aspectos_mejorar: [],
   asignaturas_ventaja: [],
   asignaturas_no_utiles: []
 };
@@ -225,6 +249,7 @@ export function validarTitulado(b: BorradorTitulado, id: string): { errores: Err
     nivel_realizado: cursoPosgrado ? def(b.nivel_realizado) : undefined,
     lugar_realizado: cursoPosgrado ? def(b.lugar_realizado) : undefined,
     financiamiento: cursoPosgrado ? def(b.financiamiento) : undefined,
+    programa: cursoPosgrado ? b.programa.trim() || undefined : undefined,
     interes_posgrado: def(b.interes_posgrado),
     area_interes: interesado ? def(b.area_interes) : undefined,
     institucion_preferida: interesado ? def(b.institucion_preferida) : undefined,
@@ -233,14 +258,17 @@ export function validarTitulado(b: BorradorTitulado, id: string): { errores: Err
     anios_vida_profesional: vida,
     anios_desempleado: desempleo,
     situacion_laboral: b.situacion_laboral,
+    empresa: asalariado ? b.empresa.trim() || undefined : undefined,
     sector: asalariado ? def(b.sector) : undefined,
     rubro: asalariado ? def(b.rubro) : undefined,
+    departamento: asalariado ? def(b.departamento) : undefined,
     cargo: asalariado ? def(b.cargo) : undefined,
     remuneracion: asalariado ? def(b.remuneracion) : undefined,
     antiguedad_trabajo: asalariado ? def(b.antiguedad_trabajo) : undefined,
     medio_obtencion: asalariado ? def(b.medio_obtencion) : undefined,
-    tiempo_primer_empleo: asalariado || tuvoEmpleo ? def(b.tiempo_primer_empleo) : undefined,
-    numero_empleos: asalariado || tuvoEmpleo ? def(b.numero_empleos) : undefined,
+    primer_empleo: asalariado || emprende ? def(b.primer_empleo) : undefined,
+    tiempo_primer_empleo: asalariado || emprende || tuvoEmpleo ? def(b.tiempo_primer_empleo) : undefined,
+    numero_empleos: asalariado || emprende || tuvoEmpleo ? def(b.numero_empleos) : undefined,
     pertinencia_labores: asalariado ? def(b.pertinencia_labores) : undefined,
     origen_emprendimiento: emprende ? def(b.origen_emprendimiento) : undefined,
     entregable_negocio: emprende ? def(b.entregable_negocio) : undefined,
@@ -251,11 +279,14 @@ export function validarTitulado(b: BorradorTitulado, id: string): { errores: Err
     trabajo_previo_sistemas: noTrabaja ? def(b.trabajo_previo_sistemas) : undefined,
     satisfaccion_global: def(b.satisfaccion_global),
     concordancia_formacion: def(b.concordancia_formacion),
-    actividades: [],
-    aspectos_utiles: [],
-    aspectos_mejorar: [],
+    actividades: asalariado ? b.actividades : [],
+    aspectos_utiles: b.aspectos_utiles,
+    aspectos_mejorar: b.aspectos_mejorar,
     asignaturas_ventaja: b.asignaturas_ventaja,
     asignaturas_no_utiles: b.asignaturas_no_utiles,
+    red_contactos: def(b.red_contactos),
+    telefono: b.red_contactos === 'Sí' ? b.telefono.trim() || undefined : undefined,
+    linkedin: b.red_contactos === 'Sí' ? b.linkedin.trim() || undefined : undefined,
     segmento: segmentoDe(vida)
   };
   return { errores: {}, registro };
@@ -271,6 +302,7 @@ export type BorradorEmpleador = Borrador<{
   nivel_demandado: NonNullable<Empleador['nivel_demandado']>;
   medio_convocatoria: NonNullable<Empleador['medio_convocatoria']>;
   tendencias: string;
+  herramientas: string;
   habilidades: string;
 }> & {
   cargos: Empleador['cargos'];
@@ -287,6 +319,7 @@ export const BORRADOR_EMPLEADOR_VACIO: BorradorEmpleador = {
   nivel_demandado: '',
   medio_convocatoria: '',
   tendencias: '',
+  herramientas: '',
   habilidades: '',
   cargos: [],
   items_likert: {}
@@ -316,6 +349,7 @@ export function validarEmpleador(b: BorradorEmpleador, id: string): { errores: E
       medio_convocatoria: def(b.medio_convocatoria),
       cargos: b.cargos,
       tendencias: b.tendencias.trim() || undefined,
+      herramientas: b.herramientas.trim() || undefined,
       habilidades: b.habilidades.trim() || undefined,
       items_likert: { ...b.items_likert }
     }
@@ -354,16 +388,20 @@ const REGLAS_TITULADO: Record<keyof BorradorTitulado, Regla> = {
   nivel_realizado: opcion(NIVELES_POSGRADO),
   lugar_realizado: opcion(LUGARES_POSGRADO),
   financiamiento: opcion(FINANCIAMIENTOS),
+  programa: TEXTO,
   interes_posgrado: opcion(SI_NO),
   area_interes: opcion(AREAS_POSGRADO),
   institucion_preferida: opcion(INSTITUCIONES_PREFERIDAS),
   situacion_laboral: opcion(SITUACIONES_LABORALES),
+  empresa: TEXTO,
   sector: opcion(SECTORES),
   rubro: opcion(RUBROS_TITULADO),
+  departamento: opcion(DEPARTAMENTOS),
   cargo: opcion(CARGOS_TITULADO),
   remuneracion: opcion(REMUNERACIONES),
   antiguedad_trabajo: opcion(ANTIGUEDADES),
   medio_obtencion: opcion(MEDIOS_OBTENCION),
+  primer_empleo: opcion(SI_NO),
   tiempo_primer_empleo: opcion(TIEMPOS_PRIMER_EMPLEO),
   numero_empleos: opcion(NUMERO_EMPLEOS),
   origen_emprendimiento: opcion(ORIGENES_EMPRENDIMIENTO),
@@ -377,6 +415,12 @@ const REGLAS_TITULADO: Record<keyof BorradorTitulado, Regla> = {
   concordancia_formacion: opcion(LIKERT_1_A_4),
   pertinencia_labores: opcion(LIKERT_1_A_4),
   opinion_posgrado_fcyt: opcion(LIKERT_1_A_4),
+  red_contactos: opcion(SI_NO),
+  telefono: TEXTO,
+  linkedin: TEXTO,
+  actividades: lista(ACTIVIDADES),
+  aspectos_utiles: lista(ASPECTOS_UTILES),
+  aspectos_mejorar: lista(ASPECTOS_MEJORAR),
   asignaturas_ventaja: lista(ASIGNATURAS_VENTAJA),
   asignaturas_no_utiles: lista(ASIGNATURAS_NO_UTILES)
 };
@@ -391,6 +435,7 @@ const REGLAS_EMPLEADOR: Record<keyof BorradorEmpleador, Regla> = {
   nivel_demandado: opcion(NIVELES_DEMANDADOS),
   medio_convocatoria: opcion(MEDIOS_CONVOCATORIA),
   tendencias: TEXTO,
+  herramientas: TEXTO,
   habilidades: TEXTO,
   cargos: lista(CARGOS_EMPLEADOR),
   items_likert: { tipo: 'itemsLikert' }

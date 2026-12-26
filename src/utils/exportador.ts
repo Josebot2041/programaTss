@@ -96,6 +96,21 @@ export async function aXlsx(titulados: Titulado[], empleadores: Empleador[]): Pr
   return xlsx.write(libro, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
 }
 
+/** Descarga una tabla individual como libro .xlsx con una sola hoja. */
+export async function exportarTablaXlsx(
+  nombreArchivo: string,
+  nombreHoja: string,
+  filas: Array<Array<string | number | null | undefined>>
+): Promise<void> {
+  const xlsx = await obtenerXLSX();
+  const libro = xlsx.utils.book_new();
+  const limpias = filas.map((f) => f.map((v) => (v === undefined || v === null ? '' : v)));
+  xlsx.utils.book_append_sheet(libro, xlsx.utils.aoa_to_sheet(limpias), nombreHoja.slice(0, 31));
+  const buffer = xlsx.write(libro, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+  const nombre = nombreArchivo.endsWith('.xlsx') ? nombreArchivo : `${nombreArchivo}.xlsx`;
+  descargar(buffer, nombre, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+}
+
 /** Descarga un contenido como archivo en el navegador. */
 export function descargar(contenido: BlobPart, nombre: string, tipo: string) {
   const url = URL.createObjectURL(new Blob([contenido], { type: tipo }));

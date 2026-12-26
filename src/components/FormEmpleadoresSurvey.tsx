@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Empleador } from '../types';
-import { AFIRMACIONES_EMPLEADORES, DIMENSIONES_EMPLEADORES } from '../data/strategicPlan';
+import { AFIRMACIONES_EMPLEADORES } from '../data/strategicPlan';
 import {
   CARGOS_EMPLEADOR,
   LIKERT_EMPLEADOR,
@@ -17,7 +17,8 @@ import { validarEnvioPublico } from '../utils/envioPublico';
 import { BloquePrivacidad, ENVIO_VACIO } from './ui/Privacidad';
 import { BORRADOR_EMPLEADOR_VACIO, siguienteId, validarEmpleador, type BorradorEmpleador, type Errores } from '../utils/validacion';
 import { EncabezadoPagina, Nota } from './ui/Estructura';
-import { CampoCasillas, CampoOpciones, CampoSelect, CampoTexto, GrupoFormulario } from './ui/Formulario';
+import { BarraProgresoPasos, MatrizLikert, PiePasos, useBorradorLocal, type PasoEncuesta } from './ui/EncuestaWizard';
+import { CampoCasillas, CampoSelect, CampoTexto, GrupoFormulario } from './ui/Formulario';
 
 interface FormEmpleadoresSurveyProps {
   /** Guarda la encuesta en la base (API) y devuelve el registro guardado o los errores. */
@@ -28,17 +29,56 @@ interface FormEmpleadoresSurveyProps {
   conSesion?: boolean;
 }
 
-const OPCIONES_LIKERT = LIKERT_EMPLEADOR.map((texto) => ({ valor: texto, texto }));
+const PASOS: PasoEncuesta[] = [
+  { id: 'organizacion', titulo: 'Información de la organización' },
+  { id: 'empleabilidad', titulo: 'Empleabilidad y requerimientos' },
+  { id: 'perfil', titulo: 'Formación y perfil profesional' },
+  { id: 'relacion', titulo: 'Relación con la Carrera y envío' }
+];
 
-export const FormEmpleadoresSurvey: React.FC<FormEmpleadoresSurveyProps> = ({ onGuardarEmpleador, onNavigateToAnalytics, idsExistentes, conSesion = false }) => {
-  const [b, setB] = useState<BorradorEmpleador>(BORRADOR_EMPLEADOR_VACIO);
+const CAMPOS_POR_PASO: Record<string, Array<keyof BorradorEmpleador>> = {
+  organizacion: ['organizacion', 'tipo', 'tamano', 'rubro'],
+  empleabilidad: [
+    'contrato_5_anios',
+    'posibilidad_contratacion',
+    'nivel_demandado',
+    'medio_convocatoria',
+    'cargos',
+    'tendencias',
+    'herramientas',
+    'habilidades'
+  ],
+  perfil: ['items_likert'],
+  relacion: ['items_likert']
+};
+
+const AFIRMACIONES_PERFIL = AFIRMACIONES_EMPLEADORES.filter((a) => a.numero <= 10);
+const AFIRMACIONES_RELACION = AFIRMACIONES_EMPLEADORES.filter((a) => a.numero > 10);
+
+export const FormEmpleadoresSurvey: React.FC<FormEmpleadoresSurveyProps> = ({
+  onGuardarEmpleador,
+  onNavigateToAnalytics,
+  idsExistentes,
+  conSesion = false
+}) => {
+  const [b, setB, limpiarBorrador] = useBorradorLocal<BorradorEmpleador>('encuesta:empleadores:v2', BORRADOR_EMPLEADOR_VACIO);
+  const [paso, setPaso] = useState(0);
   const [envio, setEnvio] = useState<DatosEnvio>(ENVIO_VACIO);
   const [errores, setErrores] = useState<Errores>({});
   const [guardado, setGuardado] = useState<string>('');
   const [enviando, setEnviando] = useState<boolean>(false);
   const [errorEnvio, setErrorEnvio] = useState<string>('');
 
-  const set = <K extends keyof BorradorEmpleador>(campo: K, valor: BorradorEmpleador[K]) => setB((prev) => ({ ...prev, [campo]: valor }));
+  const set = <K extends keyof BorradorEmpleador>(campo: K, valor: BorradorEmpleador[K]) => {
+    setB((prev) => ({ ...prev, [campo]: valor }));
+    setErrores((prev) => {
+      if (!prev[campo as string]) return prev;
+      const copia = { ...prev };
+      delete copia[campo as string];
+      return copia;
+    });
+  };
+
   const select = <K extends keyof BorradorEmpleador>(campo: K, etiqueta: string, opciones: readonly string[], obligatorio = true) => (
     <CampoSelect
       id={`emp-${String(campo)}`}
@@ -51,6 +91,62 @@ export const FormEmpleadoresSurvey: React.FC<FormEmpleadoresSurveyProps> = ({ on
     />
   );
 
+  const respondidas = Object.keys(b.items_likert).length;
+  const { respondidasOblig, totalObligatorias } = useMemo(() => {
+    const req: Array<keyof BorradorEmpleador> = [
+      'organizacion',
+      'tipo',
+      'tamano',
+      'rubro',
+      'contrato_5_anios',
+      'posibilidad_contratacion',
+      'nivel_demandado'
+    ];
+    const llenas = req.filter((c) => String(b[c]).trim() !== '').length + respondidas;
+    return { respondidasOblig: llenas, totalObligatorias: req.length + AFIRMACIONES_EMPLEADORES.length };
+  }, [b, respondidas]);
+
+  const irArriba = () => window.scrollTo({ top: 0, behavior: 'smooth' });
+
+  const siguiente = () => {
+    const r = validarEmpleador(b, siguienteId(idsExistentes));
+    const pasoId = PASOS[paso].id;
+    const camposPaso = new Set<string>(CAMPOS_POR_PASO[pasoId]);
+    const erroresPaso: Errores = {};
+    for (const [k, v] of Object.entries(r.errores)) {
+      if (camposPaso.has(k)) {
+        if (k === 'items_likert' && pasoId === 'perfil') {
+          const faltanPerfil = AFIRMACIONES_PERFIL.filter((af) => b.items_likert[af.id] === undefined).length;
+          if (faltanPerfil > 0) {
+            erroresPaso.items_likert = `Faltan ${faltanPerfil} de ${AFIRMACIONES_PERFIL.length} afirmaciones en esta sección (puede elegir «No sabe»).`;
+          }
+        } else {
+          erroresPaso[k] = v;
+        }
+      }
+    }
+    if (Object.keys(erroresPaso).length > 0) {
+      setErrores((prev) => ({ ...prev, ...erroresPaso }));
+      return;
+    }
+    setPaso((p) => Math.min(PASOS.length - 1, p + 1));
+    irArriba();
+  };
+
+  const anterior = () => {
+    setPaso((p) => Math.max(0, p - 1));
+    irArriba();
+  };
+
+  const limpiarTodo = () => {
+    limpiarBorrador();
+    setEnvio(ENVIO_VACIO);
+    setErrores({});
+    setGuardado('');
+    setErrorEnvio('');
+    setPaso(0);
+  };
+
   const enviar = async (ev: React.FormEvent) => {
     ev.preventDefault();
     const r = validarEmpleador(b, siguienteId(idsExistentes));
@@ -59,15 +155,21 @@ export const FormEmpleadoresSurvey: React.FC<FormEmpleadoresSurveyProps> = ({ on
     setErrores(todos);
     setGuardado('');
     setErrorEnvio('');
-    if (!r.registro || Object.keys(todos).length > 0) return;
+    if (!r.registro || Object.keys(todos).length > 0) {
+      const idxError = PASOS.findIndex((p) => CAMPOS_POR_PASO[p.id].some((c) => todos[c as string]));
+      if (idxError >= 0) setPaso(idxError);
+      return;
+    }
 
     setEnviando(true);
     const resultado = await onGuardarEmpleador(b, envio);
     setEnviando(false);
     if (resultado.ok) {
       setGuardado(resultado.registro.id);
-      setB(BORRADOR_EMPLEADOR_VACIO);
+      limpiarBorrador();
       setEnvio(ENVIO_VACIO);
+      setPaso(0);
+      irArriba();
     } else {
       setErrores(resultado.errores);
       setErrorEnvio(resultado.mensaje ?? '');
@@ -75,15 +177,18 @@ export const FormEmpleadoresSurvey: React.FC<FormEmpleadoresSurveyProps> = ({ on
   };
 
   const nErrores = Object.keys(errores).length;
-  const respondidas = Object.keys(b.items_likert).length;
+  const pasoActualId = PASOS[paso].id;
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
-      <EncabezadoPagina titulo="Encuesta a empleadores" descripcion="Los campos con * son obligatorios. Su respuesta es confidencial y queda pendiente de revisión antes de sumarse al estudio." />
+    <div className="max-w-4xl mx-auto space-y-5">
+      <EncabezadoPagina
+        titulo="Encuesta a empleadores"
+        descripcion="La Carrera de Ingeniería de Sistemas (FCyT - UMSS) recopila la percepción del sector empleador sobre el desempeño, competencias y formación de sus titulados para el proceso de autoevaluación ARCU-SUR. Los resultados se presentan de forma agregada y confidencial."
+      />
 
       {guardado && (
         <Nota>
-          Gracias: se registró su encuesta (n.º {guardado}). Queda pendiente de revisión antes de sumarse al estudio.
+          Gracias por su participación: se registró su encuesta (n.º {guardado}). Queda pendiente de revisión antes de sumarse al estudio.
           {conSesion && (
             <>
               {' '}
@@ -97,71 +202,126 @@ export const FormEmpleadoresSurvey: React.FC<FormEmpleadoresSurveyProps> = ({ on
       {nErrores > 0 && <Nota tono="resalte">Revise {nErrores === 1 ? 'el campo marcado' : `los ${nErrores} campos marcados`}.</Nota>}
       {errorEnvio && <Nota tono="resalte">{errorEnvio}</Nota>}
 
+      <BarraProgresoPasos
+        pasos={PASOS}
+        pasoActual={paso}
+        onIrAPaso={(idx) => {
+          setPaso(idx);
+          irArriba();
+        }}
+        respondidas={respondidasOblig}
+        totalObligatorias={totalObligatorias}
+      />
+
       <form onSubmit={enviar} noValidate className="space-y-4">
-        <GrupoFormulario titulo="Organización">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="sm:col-span-2">
-              <CampoTexto
-                id="emp-organizacion"
-                etiqueta="Nombre de la organización"
-                obligatorio
-                valor={b.organizacion}
-                onCambiar={(v) => set('organizacion', v)}
-                error={errores.organizacion}
-              />
-            </div>
-            {select('tipo', 'Tipo', TIPOS_ORGANIZACION)}
-            {select('tamano', 'Tamaño', TAMANOS_EMPRESA)}
-            {select('rubro', 'Rubro', RUBROS_EMPLEADOR)}
-            {select('contrato_5_anios', '¿Contrató ingenieros de sistemas en los últimos 5 años?', SI_NO)}
-            {select('posibilidad_contratacion', 'Previsión de contratación', POSIBILIDADES_CONTRATACION)}
-            {select('nivel_demandado', 'Nivel de formación exigido', NIVELES_DEMANDADOS)}
-            {select('medio_convocatoria', 'Medio de convocatoria', MEDIOS_CONVOCATORIA, false)}
-          </div>
-          <CampoCasillas etiqueta="Cargos que ocupan los titulados" opciones={CARGOS_EMPLEADOR} seleccion={b.cargos} onCambiar={(v) => set('cargos', v)} />
-        </GrupoFormulario>
-
-        <GrupoFormulario titulo="Tecnologías y habilidades">
-          <CampoTexto id="emp-tendencias" etiqueta="Tecnologías y tendencias que considera indispensables" multilinea valor={b.tendencias} onCambiar={(v) => set('tendencias', v)} />
-          <CampoTexto id="emp-habilidades" etiqueta="Habilidades más valoradas" multilinea valor={b.habilidades} onCambiar={(v) => set('habilidades', v)} />
-        </GrupoFormulario>
-
-        <GrupoFormulario titulo={`Valoración de la Carrera (${respondidas} de ${AFIRMACIONES_EMPLEADORES.length} respondidas)`}>
-          {errores.items_likert && <p className="text-xs text-resalte">{errores.items_likert}</p>}
-          {DIMENSIONES_EMPLEADORES.map((dim) => (
-            <div key={dim.dimension} className="space-y-4">
-              <h3 className="text-sm font-medium text-slate-600">{dim.dimension}</h3>
-              {AFIRMACIONES_EMPLEADORES.filter((af) => dim.afirmaciones.includes(af.numero)).map((af) => (
-                <CampoOpciones
-                  key={af.id}
-                  etiqueta={`${af.numero}. ${af.texto}`}
-                  valor={b.items_likert[af.id] ?? ''}
-                  opciones={OPCIONES_LIKERT}
-                  onCambiar={(v) => set('items_likert', { ...b.items_likert, [af.id]: v })}
+        {pasoActualId === 'organizacion' && (
+          <GrupoFormulario titulo="Información de la organización">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="sm:col-span-2">
+                <CampoTexto
+                  id="emp-organizacion"
+                  etiqueta="1. Nombre de la empresa o institución"
+                  obligatorio
+                  valor={b.organizacion}
+                  onCambiar={(v) => set('organizacion', v)}
+                  error={errores.organizacion}
                 />
-              ))}
+              </div>
+              {select('tipo', '2. Tipo de organización', TIPOS_ORGANIZACION)}
+              {select('tamano', '3. Tamaño de la organización', TAMANOS_EMPRESA)}
+              <div className="sm:col-span-2">
+                {select('rubro', '4. Rubro o sector principal de la organización', RUBROS_EMPLEADOR)}
+              </div>
             </div>
-          ))}
-        </GrupoFormulario>
+          </GrupoFormulario>
+        )}
 
-        <BloquePrivacidad prefijo="emp" valor={envio} onCambiar={setEnvio} errores={errores} />
+        {pasoActualId === 'empleabilidad' && (
+          <>
+            <GrupoFormulario titulo="Empleabilidad y contratación">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {select('contrato_5_anios', '5. ¿Contrató ingenieros de sistemas en los últimos 5 años?', SI_NO)}
+                {select('posibilidad_contratacion', '6. Posibilidad de incorporar ingenieros de sistemas en próximos años', POSIBILIDADES_CONTRATACION)}
+                {select('nivel_demandado', '7. Nivel de formación académica exigido', NIVELES_DEMANDADOS)}
+                {select('medio_convocatoria', '8. Medio de convocatoria profesional', MEDIOS_CONVOCATORIA, false)}
+              </div>
+              <CampoCasillas
+                etiqueta="9. Cargos que desempeñan los titulados en su organización"
+                opciones={CARGOS_EMPLEADOR}
+                seleccion={b.cargos}
+                onCambiar={(v) => set('cargos', v)}
+              />
+            </GrupoFormulario>
 
-        <div className="flex justify-end gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              setB(BORRADOR_EMPLEADOR_VACIO);
-              setEnvio(ENVIO_VACIO);
-              setErrores({});
-            }}
-            className="px-4 py-2 text-sm text-slate-700 border border-slate-300 rounded hover:bg-slate-50"
-          >
-            Limpiar
-          </button>
-          <button type="submit" disabled={enviando} className="px-4 py-2 text-sm text-white bg-institucional rounded hover:opacity-90 disabled:opacity-60">
-            {enviando ? 'Guardando…' : 'Guardar encuesta'}
-          </button>
-        </div>
+            <GrupoFormulario titulo="Tecnologías, herramientas y competencias">
+              <CampoTexto
+                id="emp-tendencias"
+                etiqueta="10. Nuevas áreas de conocimiento, tecnologías o tendencias emergentes importantes para la formación"
+                multilinea
+                valor={b.tendencias}
+                onCambiar={(v) => set('tendencias', v)}
+                error={errores.tendencias}
+              />
+              <CampoTexto
+                id="emp-herramientas"
+                etiqueta="11. Nuevas herramientas tecnológicas (software, plataformas o entornos) que debería manejar el titulado"
+                multilinea
+                valor={b.herramientas}
+                onCambiar={(v) => set('herramientas', v)}
+                error={errores.herramientas}
+              />
+              <CampoTexto
+                id="emp-habilidades"
+                etiqueta="12. Habilidades, competencias y destrezas fundamentales para el mercado laboral"
+                multilinea
+                valor={b.habilidades}
+                onCambiar={(v) => set('habilidades', v)}
+                error={errores.habilidades}
+              />
+            </GrupoFormulario>
+          </>
+        )}
+
+        {pasoActualId === 'perfil' && (
+          <GrupoFormulario titulo={`Formación y perfil profesional (${respondidas} de ${AFIRMACIONES_EMPLEADORES.length} afirmaciones respondidas)`}>
+            {errores.items_likert && <p className="text-xs text-resalte">{errores.items_likert}</p>}
+            <MatrizLikert
+              titulo="Valoración de competencias, desempeño y confianza"
+              descripcion="Seleccione su grado de acuerdo con cada afirmación sobre los titulados de Ingeniería de Sistemas (UMSS)."
+              filas={AFIRMACIONES_PERFIL.map((af) => ({ id: af.id, etiqueta: `${af.numero}. ${af.texto}` }))}
+              opciones={LIKERT_EMPLEADOR}
+              valores={b.items_likert}
+              onCambiar={(id, v) => set('items_likert', { ...b.items_likert, [id]: v })}
+            />
+          </GrupoFormulario>
+        )}
+
+        {pasoActualId === 'relacion' && (
+          <>
+            <GrupoFormulario titulo={`Relación de la Carrera con la organización (${respondidas} de ${AFIRMACIONES_EMPLEADORES.length} afirmaciones respondidas)`}>
+              {errores.items_likert && <p className="text-xs text-resalte">{errores.items_likert}</p>}
+              <MatrizLikert
+                titulo="Vinculación, retroalimentación y mejora continua"
+                descripcion="Indique su experiencia respecto a la vinculación entre la Carrera y su organización."
+                filas={AFIRMACIONES_RELACION.map((af) => ({ id: af.id, etiqueta: `${af.numero}. ${af.texto}` }))}
+                opciones={LIKERT_EMPLEADOR}
+                valores={b.items_likert}
+                onCambiar={(id, v) => set('items_likert', { ...b.items_likert, [id]: v })}
+              />
+            </GrupoFormulario>
+
+            <BloquePrivacidad prefijo="emp" valor={envio} onCambiar={setEnvio} errores={errores} />
+          </>
+        )}
+
+        <PiePasos
+          pasoActual={paso}
+          totalPasos={PASOS.length}
+          enviando={enviando}
+          onAnterior={anterior}
+          onSiguiente={siguiente}
+          onLimpiar={limpiarTodo}
+        />
       </form>
     </div>
   );

@@ -4,24 +4,29 @@
  */
 
 import {
+  ACTIVIDADES,
+  ANTIGUEDADES,
   AREAS_POSGRADO,
   ASIGNATURAS_NO_UTILES,
   ASIGNATURAS_VENTAJA,
   ASPECTOS_MEJORAR,
   ASPECTOS_UTILES,
-  EDADES,
-  FINANCIAMIENTOS,
-  GENEROS,
-  INSTITUCIONES_PREFERIDAS,
-  LUGARES_POSGRADO,
-  NIVELES_POSGRADO,
   CARGOS_EMPLEADOR,
   CARGOS_TITULADO,
   DEPARTAMENTOS,
+  EDADES,
+  FINANCIAMIENTOS,
   FINANCIAMIENTOS_NEGOCIO,
+  GENEROS,
   IMPORTANCIAS_FORMACION,
+  INSTITUCIONES_PREFERIDAS,
+  LIKERT_TITULADOS,
+  LUGARES_POSGRADO,
   MEDIOS_CONVOCATORIA,
+  MEDIOS_OBTENCION,
   NIVELES_DEMANDADOS,
+  NIVELES_POSGRADO,
+  NUMERO_EMPLEOS,
   ORIGENES_EMPRENDIMIENTO,
   POSIBILIDADES_CONTRATACION,
   RAZONES_NO_TRABAJA,
@@ -31,6 +36,8 @@ import {
   RUBROS_TITULADO,
   SATISFACCIONES_NEGOCIO,
   SECTORES,
+  SEGMENTOS,
+  SI_NO,
   SITUACIONES_LABORALES,
   TAMANOS_EMPRESA,
   TIEMPOS_PRIMER_EMPLEO,
@@ -42,6 +49,7 @@ import {
 import { DIMENSIONES_EMPLEADORES } from '../data/strategicPlan';
 import type { Empleador, Titulado } from '../types';
 import {
+  compararIndices,
   concentracionPrincipales,
   descriptivos,
   estadisticosLikert,
@@ -55,6 +63,7 @@ import {
   type EstadisticosLikert,
   type IndiceAcuerdo,
   type NivelAlerta,
+  type SemaforoBrecha,
   type TablaCruzada,
   type TablaFrecuencias
 } from './estadistica';
@@ -453,6 +462,298 @@ export function indicesPorDimension(empleadores: Empleador[]): IndiceDimension[]
       afirmaciones,
       porItem,
       indice: indices.length > 0 ? indices.reduce((a, b) => a + b, 0) / indices.length : null
+    };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Explorador libre de variables, frecuencias, cruces 2D/3D y brechas 0-100
+// ---------------------------------------------------------------------------
+
+export interface VariableAnalizable<T> {
+  id: string;
+  nombre: string;
+  multiple: boolean;
+  categorias: readonly string[];
+  obtener?: (r: T) => string | undefined;
+  obtenerMultiples?: (r: T) => string[];
+}
+
+const likertTexto = (v: 1 | 2 | 3 | 4 | undefined): string | undefined => (v ? LIKERT_TITULADOS[v - 1] : undefined);
+const likertAcuerdo = (v: 1 | 2 | 3 | 4 | undefined): string | undefined =>
+  v === undefined ? undefined : v >= 3 ? 'De acuerdo' : 'En desacuerdo';
+
+const ACUERDO_2 = ['De acuerdo', 'En desacuerdo'] as const;
+const REMUNERACION_2 = ['Hasta Bs. 5.000', 'Más de Bs. 5.000'] as const;
+const REMUNERACION_3 = ['Hasta Bs. 5.000', 'Bs. 5.001 - Bs. 10.000', 'Más de Bs. 10.000'] as const;
+const NIVEL_2 = ['Diplomado', 'Especialidad, Maestría o Doctorado'] as const;
+const FINANCIAMIENTO_2 = ['Recursos propios', 'Beca parcial o total'] as const;
+
+export const VARIABLES_TITULADOS: VariableAnalizable<Titulado>[] = [
+  { id: 'edad', nombre: 'Edad', multiple: false, categorias: EDADES, obtener: (t) => t.edad },
+  { id: 'genero', nombre: 'Género', multiple: false, categorias: GENEROS, obtener: (t) => t.genero },
+  { id: 'segmento', nombre: 'Experiencia (Junior / Consolidado)', multiple: false, categorias: SEGMENTOS, obtener: (t) => t.segmento },
+  { id: 'formacion_complementaria', nombre: 'Formación complementaria', multiple: false, categorias: SI_NO, obtener: (t) => t.formacion_complementaria },
+  { id: 'nivel_realizado', nombre: 'Nivel del programa cursado', multiple: false, categorias: NIVELES_POSGRADO, obtener: (t) => t.nivel_realizado },
+  {
+    id: 'nivel_2',
+    nombre: 'Nivel del programa (agrupado)',
+    multiple: false,
+    categorias: NIVEL_2,
+    obtener: (t) => (t.nivel_realizado ? (t.nivel_realizado === 'Diplomado' ? 'Diplomado' : 'Especialidad, Maestría o Doctorado') : undefined)
+  },
+  { id: 'lugar_realizado', nombre: 'Institución donde cursó posgrado', multiple: false, categorias: LUGARES_POSGRADO, obtener: (t) => t.lugar_realizado },
+  { id: 'financiamiento', nombre: 'Financiamiento del programa', multiple: false, categorias: FINANCIAMIENTOS, obtener: (t) => t.financiamiento },
+  {
+    id: 'financiamiento_2',
+    nombre: 'Financiamiento (agrupado)',
+    multiple: false,
+    categorias: FINANCIAMIENTO_2,
+    obtener: (t) => (t.financiamiento ? (t.financiamiento === 'Recursos propios' ? 'Recursos propios' : 'Beca parcial o total') : undefined)
+  },
+  { id: 'interes_posgrado', nombre: 'Interés en posgrado', multiple: false, categorias: SI_NO, obtener: (t) => t.interes_posgrado },
+  { id: 'area_interes', nombre: 'Área de posgrado de interés', multiple: false, categorias: AREAS_POSGRADO, obtener: (t) => t.area_interes },
+  { id: 'institucion_preferida', nombre: 'Institución preferida para posgrado', multiple: false, categorias: INSTITUCIONES_PREFERIDAS, obtener: (t) => t.institucion_preferida },
+  { id: 'opinion_posgrado_fcyt', nombre: 'Posgrado FCyT afín a Sistemas', multiple: false, categorias: LIKERT_TITULADOS, obtener: (t) => likertTexto(t.opinion_posgrado_fcyt) },
+  { id: 'situacion_laboral', nombre: 'Situación laboral', multiple: false, categorias: SITUACIONES_LABORALES, obtener: (t) => t.situacion_laboral },
+  { id: 'sector', nombre: 'Sector laboral', multiple: false, categorias: SECTORES, obtener: (t) => t.sector },
+  { id: 'rubro', nombre: 'Rubro de la organización', multiple: false, categorias: RUBROS_TITULADO, obtener: (t) => t.rubro },
+  { id: 'departamento', nombre: 'Departamento', multiple: false, categorias: DEPARTAMENTOS, obtener: (t) => t.departamento },
+  { id: 'cargo', nombre: 'Cargo', multiple: false, categorias: CARGOS_TITULADO, obtener: (t) => t.cargo },
+  { id: 'antiguedad_trabajo', nombre: 'Antigüedad en el trabajo', multiple: false, categorias: ANTIGUEDADES, obtener: (t) => t.antiguedad_trabajo },
+  { id: 'medio_obtencion', nombre: 'Medio de obtención del empleo', multiple: false, categorias: MEDIOS_OBTENCION, obtener: (t) => t.medio_obtencion },
+  { id: 'remuneracion', nombre: 'Remuneración mensual', multiple: false, categorias: REMUNERACIONES, obtener: (t) => t.remuneracion },
+  {
+    id: 'remuneracion_2',
+    nombre: 'Remuneración (2 rangos)',
+    multiple: false,
+    categorias: REMUNERACION_2,
+    obtener: (t) =>
+      t.remuneracion
+        ? ['Menor a Bs. 2.500', 'Entre Bs. 2.500 - Bs. 3.500', 'Entre Bs. 3.501 - Bs. 5.000'].includes(t.remuneracion)
+          ? 'Hasta Bs. 5.000'
+          : 'Más de Bs. 5.000'
+        : undefined
+  },
+  {
+    id: 'remuneracion_3',
+    nombre: 'Remuneración (3 rangos)',
+    multiple: false,
+    categorias: REMUNERACION_3,
+    obtener: (t) => {
+      if (!t.remuneracion) return undefined;
+      if (['Menor a Bs. 2.500', 'Entre Bs. 2.500 - Bs. 3.500', 'Entre Bs. 3.501 - Bs. 5.000'].includes(t.remuneracion)) return 'Hasta Bs. 5.000';
+      if (['Entre Bs. 5.001 - Bs. 7.000', 'Entre Bs. 7.001 - Bs. 10.000'].includes(t.remuneracion)) return 'Bs. 5.001 - Bs. 10.000';
+      return 'Más de Bs. 10.000';
+    }
+  },
+  { id: 'pertinencia_labores', nombre: 'Pertinencia del trabajo', multiple: false, categorias: LIKERT_TITULADOS, obtener: (t) => likertTexto(t.pertinencia_labores) },
+  { id: 'pertinencia_2', nombre: 'Pertinencia (agrupada)', multiple: false, categorias: ACUERDO_2, obtener: (t) => likertAcuerdo(t.pertinencia_labores) },
+  { id: 'tiempo_primer_empleo', nombre: 'Tiempo al primer empleo', multiple: false, categorias: TIEMPOS_PRIMER_EMPLEO, obtener: (t) => t.tiempo_primer_empleo },
+  { id: 'numero_empleos', nombre: 'Número de empleos', multiple: false, categorias: NUMERO_EMPLEOS, obtener: (t) => t.numero_empleos },
+  { id: 'satisfaccion_global', nombre: 'Satisfacción global', multiple: false, categorias: LIKERT_TITULADOS, obtener: (t) => likertTexto(t.satisfaccion_global) },
+  { id: 'satisfaccion_2', nombre: 'Satisfacción global (agrupada)', multiple: false, categorias: ACUERDO_2, obtener: (t) => likertAcuerdo(t.satisfaccion_global) },
+  { id: 'concordancia_formacion', nombre: 'Concordancia formación–mercado', multiple: false, categorias: LIKERT_TITULADOS, obtener: (t) => likertTexto(t.concordancia_formacion) },
+  { id: 'concordancia_2', nombre: 'Concordancia (agrupada)', multiple: false, categorias: ACUERDO_2, obtener: (t) => likertAcuerdo(t.concordancia_formacion) },
+  { id: 'red_contactos', nombre: 'Interés en red de contactos', multiple: false, categorias: SI_NO, obtener: (t) => t.red_contactos },
+  { id: 'actividades', nombre: 'Áreas de trabajo (múltiple)', multiple: true, categorias: ACTIVIDADES, obtenerMultiples: (t) => t.actividades },
+  { id: 'aspectos_utiles', nombre: 'Aspectos útiles de la carrera (múltiple)', multiple: true, categorias: ASPECTOS_UTILES, obtenerMultiples: (t) => t.aspectos_utiles },
+  { id: 'aspectos_mejorar', nombre: 'Aspectos a mejorar (múltiple)', multiple: true, categorias: ASPECTOS_MEJORAR, obtenerMultiples: (t) => t.aspectos_mejorar },
+  { id: 'asignaturas_ventaja', nombre: 'Asignaturas con ventaja (múltiple)', multiple: true, categorias: ASIGNATURAS_VENTAJA, obtenerMultiples: (t) => t.asignaturas_ventaja },
+  { id: 'asignaturas_no_utiles', nombre: 'Asignaturas poco útiles (múltiple)', multiple: true, categorias: ASIGNATURAS_NO_UTILES, obtenerMultiples: (t) => t.asignaturas_no_utiles }
+];
+
+export const VARIABLES_EMPLEADORES: VariableAnalizable<Empleador>[] = [
+  { id: 'tipo', nombre: 'Tipo de organización', multiple: false, categorias: TIPOS_ORGANIZACION, obtener: (e) => e.tipo },
+  { id: 'tamano', nombre: 'Tamaño de la organización', multiple: false, categorias: TAMANOS_EMPRESA, obtener: (e) => e.tamano },
+  { id: 'rubro', nombre: 'Rubro', multiple: false, categorias: RUBROS_EMPLEADOR, obtener: (e) => e.rubro },
+  { id: 'contrato_5_anios', nombre: 'Contrató en últimos 5 años', multiple: false, categorias: SI_NO, obtener: (e) => e.contrato_5_anios },
+  { id: 'posibilidad_contratacion', nombre: 'Posibilidad de contratación', multiple: false, categorias: POSIBILIDADES_CONTRATACION, obtener: (e) => e.posibilidad_contratacion },
+  { id: 'nivel_demandado', nombre: 'Nivel de formación demandado', multiple: false, categorias: NIVELES_DEMANDADOS, obtener: (e) => e.nivel_demandado },
+  { id: 'medio_convocatoria', nombre: 'Medio de convocatoria', multiple: false, categorias: MEDIOS_CONVOCATORIA, obtener: (e) => e.medio_convocatoria },
+  { id: 'cargos', nombre: 'Cargos que desempeñan (múltiple)', multiple: true, categorias: CARGOS_EMPLEADOR, obtenerMultiples: (e) => e.cargos }
+];
+
+export interface ResultadoFrecuenciasVariable {
+  tabla: TablaFrecuencias;
+  multiple: boolean;
+  respondieron: number;
+  sinRespuesta: number;
+  totalMarcas: number;
+  promedioPorPersona: number;
+}
+
+/** Calcula tabla de frecuencias (simple o de selección múltiple) reutilizando `frecuencias` y `frecuenciasMultiples`. */
+export function frecuenciasVariable<T>(registros: T[], v: VariableAnalizable<T>): ResultadoFrecuenciasVariable {
+  if (v.multiple && v.obtenerMultiples) {
+    const listas = registros.map(v.obtenerMultiples).filter((l) => l.length > 0);
+    const tabla = frecuenciasMultiples(listas, listas.length, v.categorias);
+    const totalMarcas = tabla.filas.reduce((acc, f) => acc + f.n, 0);
+    return {
+      tabla,
+      multiple: true,
+      respondieron: listas.length,
+      sinRespuesta: registros.length - listas.length,
+      totalMarcas,
+      promedioPorPersona: listas.length > 0 ? totalMarcas / listas.length : 0
+    };
+  }
+  const valores = v.obtener ? registros.map(v.obtener) : [];
+  const tabla = frecuencias(valores, v.categorias);
+  return {
+    tabla,
+    multiple: false,
+    respondieron: tabla.total,
+    sinRespuesta: registros.length - tabla.total,
+    totalMarcas: tabla.total,
+    promedioPorPersona: tabla.total > 0 ? 1 : 0
+  };
+}
+
+/** Construye una tabla cruzada entre dos variables categóricas simples usando `tablaCruzada`. */
+export function construirTablaVariables<T>(
+  registros: T[],
+  vf: VariableAnalizable<T>,
+  vc: VariableAnalizable<T>
+): TablaCruzada {
+  return tablaCruzada(
+    registros,
+    (r) => vf.obtener?.(r),
+    (r) => vc.obtener?.(r),
+    vf.categorias,
+    vc.categorias
+  );
+}
+
+/** Construye tablas cruzadas estratificadas por cada categoría de la variable de control `vz`. */
+export function construirTablasPorCapa<T>(
+  registros: T[],
+  vf: VariableAnalizable<T>,
+  vc: VariableAnalizable<T>,
+  vz: VariableAnalizable<T>
+): Array<{ capa: string; tabla: TablaCruzada }> {
+  return vz.categorias
+    .map((capa) => ({
+      capa,
+      tabla: construirTablaVariables(
+        registros.filter((r) => vz.obtener?.(r) === capa),
+        vf,
+        vc
+      )
+    }))
+    .filter((c) => c.tabla.total > 0);
+}
+
+export interface DimensionComparada {
+  id: string;
+  nombre: string;
+  etiquetaEmpleadores: string;
+  etiquetaTitulados: string;
+  indiceEmpleadores: number | null;
+  nEmpleadores: number;
+  indiceTitulados: number | null;
+  nTitulados: number;
+  brecha: number | null;
+  semaforo: SemaforoBrecha | null;
+}
+
+const indiceLikertTitulados = (valores: Array<1 | 2 | 3 | 4 | undefined>): { indice: number | null; n: number } => {
+  const validos = valores.filter((v): v is 1 | 2 | 3 | 4 => v !== undefined);
+  const d = descriptivos(validos);
+  return { indice: d ? ((d.media - 1) / 3) * 100 : null, n: d?.n ?? 0 };
+};
+
+const indiceMarcaTitulados = (
+  titulados: Titulado[],
+  obtener: (t: Titulado) => string[],
+  opcion: string,
+  inverso = false
+): { indice: number | null; n: number } => {
+  const respondieron = titulados.map(obtener).filter((l) => l.length > 0);
+  if (respondieron.length === 0) return { indice: null, n: 0 };
+  const tabla = frecuenciasMultiples(respondieron, respondieron.length);
+  const pctOpcion = tabla.filas.find((f) => f.categoria === opcion)?.porcentaje ?? 0;
+  return { indice: inverso ? 100 - pctOpcion : pctOpcion, n: respondieron.length };
+};
+
+/**
+ * Compara la percepción de empleadores y titulados en un índice común de 0 a 100,
+ * reutilizando `indicePorItem`, `descriptivos`, `frecuenciasMultiples` y `compararIndices`.
+ */
+export function compararEmpleadoresTitulados(titulados: Titulado[], empleadores: Empleador[]): DimensionComparada[] {
+  const definiciones: Array<{
+    id: string;
+    nombre: string;
+    itemEmp: number;
+    etiquetaEmp: string;
+    etiquetaTit: string;
+    tit: () => { indice: number | null; n: number };
+  }> = [
+    {
+      id: 'confianza',
+      nombre: 'Confianza y satisfacción global',
+      itemEmp: 1,
+      etiquetaEmp: 'Confianza en la Carrera (ítem 1)',
+      etiquetaTit: 'Satisfacción global con la formación',
+      tit: () => indiceLikertTitulados(titulados.map((t) => t.satisfaccion_global))
+    },
+    {
+      id: 'coherencia',
+      nombre: 'Coherencia perfil–mercado',
+      itemEmp: 5,
+      etiquetaEmp: 'Perfil coherente con el desempeño (ítem 5)',
+      etiquetaTit: 'Concordancia formación–requerimientos',
+      tit: () => indiceLikertTitulados(titulados.map((t) => t.concordancia_formacion))
+    },
+    {
+      id: 'desempeno',
+      nombre: 'Desempeño y pertinencia',
+      itemEmp: 6,
+      etiquetaEmp: 'Formación para desempeño destacado (ítem 6)',
+      etiquetaTit: 'Pertinencia de las labores actuales',
+      tit: () => indiceLikertTitulados(titulados.map((t) => t.pertinencia_labores))
+    },
+    {
+      id: 'transversales',
+      nombre: 'Competencias transversales',
+      itemEmp: 8,
+      etiquetaEmp: 'Competencias laborales evidentes (ítem 8)',
+      etiquetaTit: 'Habilidades analíticas útiles (%)',
+      tit: () => indiceMarcaTitulados(titulados, (t) => t.aspectos_utiles, ASPECTOS_UTILES[0])
+    },
+    {
+      id: 'practica',
+      nombre: 'Formación práctica',
+      itemEmp: 7,
+      etiquetaEmp: 'Incorpora necesidades del sector (ítem 7)',
+      etiquetaTit: 'Pasantías o prácticas útiles (%)',
+      tit: () => indiceMarcaTitulados(titulados, (t) => t.aspectos_utiles, ASPECTOS_UTILES[4])
+    },
+    {
+      id: 'vinculacion',
+      nombre: 'Vinculación con empresas',
+      itemEmp: 11,
+      etiquetaEmp: 'Vínculos con organizaciones (ítem 11)',
+      etiquetaTit: 'Relacionamiento con empresas (100 − % a mejorar)',
+      tit: () => indiceMarcaTitulados(titulados, (t) => t.aspectos_mejorar, ASPECTOS_MEJORAR[1], true)
+    }
+  ];
+
+  return definiciones.map((d) => {
+    const emp = indicePorItem(empleadores, codigoItem(d.itemEmp));
+    const tit = d.tit();
+    const { brecha, semaforo } = compararIndices(emp.indice, tit.indice);
+    return {
+      id: d.id,
+      nombre: d.nombre,
+      etiquetaEmpleadores: d.etiquetaEmp,
+      etiquetaTitulados: d.etiquetaTit,
+      indiceEmpleadores: emp.indice,
+      nEmpleadores: emp.nValidas,
+      indiceTitulados: tit.indice,
+      nTitulados: tit.n,
+      brecha,
+      semaforo
     };
   });
 }

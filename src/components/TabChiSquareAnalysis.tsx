@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Titulado } from '../types';
-import { PRUEBAS_INDEPENDENCIA, tablaAreaInstitucion, type DefinicionPrueba } from '../utils/analisis';
+import { PRUEBAS_INDEPENDENCIA, type DefinicionPrueba } from '../utils/analisis';
 import {
   crearTablaCruzada,
   NOMBRE_METODO,
@@ -11,7 +11,7 @@ import {
 } from '../utils/estadistica';
 import { num, pct, porcentaje, textoP, unirDos, unirLista } from '../utils/formato';
 import { EncabezadoPagina, Nota, Panel, Seccion, Selector } from './ui/Estructura';
-import { MapaCalor } from './graficos/MapaCalor';
+import { ExploradorCrucesPanel, ExploradorFrecuenciasPanel } from './analisis/ExploradoresLibres';
 
 interface TabChiSquareAnalysisProps {
   titulados: Titulado[];
@@ -87,7 +87,6 @@ export const TabChiSquareAnalysis: React.FC<TabChiSquareAnalysisProps> = ({ titu
       }),
     [titulados]
   );
-  const mapa = useMemo(() => tablaAreaInstitucion(titulados), [titulados]);
 
   const actual = resultados.find((r) => r.def.id === seleccion) ?? resultados[0];
   const significativas = resultados.filter((r) => r.prueba?.rechazaH0);
@@ -152,19 +151,13 @@ export const TabChiSquareAnalysis: React.FC<TabChiSquareAnalysisProps> = ({ titu
         </div>
       </Seccion>
 
-      <Seccion titulo="Mapa de calor">
-        <Panel
-          titulo="Área de interés según institución preferida"
-          interpretacion={interpretarTabla('area-institucion', mapa)}
-          fuente={`titulados interesados en un posgrado, n = ${mapa.total}`}
-        >
-          <MapaCalor tabla={mapa} etiquetaFilas="Área de interés" />
-        </Panel>
-      </Seccion>
-
       <Seccion titulo="Calculadora 2×2" descripcion="Prueba de independencia para cualquier tabla 2×2, con la misma regla de decisión.">
         <Calculadora inicial={resultados[0].tabla.observadas} />
       </Seccion>
+
+      <ExploradorCrucesPanel titulados={titulados} />
+
+      <ExploradorFrecuenciasPanel titulados={titulados} />
     </div>
   );
 };

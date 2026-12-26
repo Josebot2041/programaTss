@@ -42,7 +42,6 @@ const FormEmpleadoresSurvey = lazy(() => import('./components/FormEmpleadoresSur
 const ExploradorDatos = lazy(() => import('./components/ExploradorDatos').then((m) => ({ default: m.ExploradorDatos })));
 const PanelControl = lazy(() => import('./components/admin/PanelControl').then((m) => ({ default: m.PanelControl })));
 const AdminUsuarios = lazy(() => import('./components/admin/AdminUsuarios').then((m) => ({ default: m.AdminUsuarios })));
-const AccesosDashboard = lazy(() => import('./components/admin/AccesosDashboard').then((m) => ({ default: m.AccesosDashboard })));
 const OfficialReportModal = lazy(() => import('./components/OfficialReportModal').then((m) => ({ default: m.OfficialReportModal })));
 
 const PESTANAS = [
@@ -418,13 +417,6 @@ export default function App() {
             
             {esAdmin && activeTab === 'admin' && <PanelControl />}
             {esAdmin && activeTab === 'admin_usuarios' && <AdminUsuarios usuarioActual={usuario} />}
-            {esAdmin && (activeTab === 'admin_titulados' || activeTab === 'admin_empleadores') && (
-              <div className="space-y-6">
-                <EncabezadoPagina titulo={activeTab === 'admin_titulados' ? 'Titulados' : 'Empleadores'} descripcion="Todos los registros de la base, con búsqueda, filtros y exportación a CSV o Excel." />
-                <ExploradorDatos key={activeTab} titulados={titulados} empleadores={empleadores} conjunto={activeTab === 'admin_titulados' ? 'titulados' : 'empleadores'} onNavigate={irA} />
-              </div>
-            )}
-            {esAdmin && activeTab === 'admin_dashboard' && <AccesosDashboard onNavigate={irA} />}
             {esAdmin && activeTab === 'admin_envios' && <AdminEnvios />}
           </Suspense>
         </main>

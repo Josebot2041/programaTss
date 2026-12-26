@@ -12,6 +12,7 @@ import { histograma, type Descriptivos, type TablaFrecuencias } from '../utils/e
 import { num, numOrden, pct, unirDos } from '../utils/formato';
 import { COLOR, COLOR_CATEGORIA } from '../ui/tema';
 import { EncabezadoPagina, FilaKpi, Kpi, Nota, Panel, Seccion, Selector } from './ui/Estructura';
+import { MedidasCompletasPanel } from './analisis/MedidasCompletasPanel';
 import { BarrasHorizontales, type DatoBarra } from './graficos/BarrasHorizontales';
 import { Histograma } from './graficos/Histograma';
 
@@ -191,6 +192,8 @@ export const TabProfileGraduates: React.FC<TabProfileGraduatesProps> = ({ titula
           </Panel>
         </div>
       </Seccion>
+
+      <MedidasCompletasPanel titulados={filtrados} />
 
       {/* Perfil general */}
       <Seccion titulo="Perfil general">

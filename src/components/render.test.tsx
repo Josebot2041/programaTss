@@ -22,7 +22,6 @@ import { TabStrategicPlan } from './TabStrategicPlan';
 import { TabSurveysCollection } from './TabSurveysCollection';
 import { ExploradorDatos } from './ExploradorDatos';
 import { PantallaAcceso } from './PantallaAcceso';
-import { AccesosDashboard } from './admin/AccesosDashboard';
 import { AdminUsuarios } from './admin/AdminUsuarios';
 import { PanelControl } from './admin/PanelControl';
 import { RegistrosPorDia } from './graficos/RegistrosPorDia';
@@ -80,7 +79,6 @@ const pantallas: Array<[string, React.ReactElement]> = [
   ['Panel de control', <PanelControl />],
   ['Usuarios', <AdminUsuarios usuarioActual={admin} />],
   ['Tabla de empleadores', <ExploradorDatos titulados={titulados} empleadores={empleadores} conjunto="empleadores" onNavigate={nada} />],
-  ['Dashboard', <AccesosDashboard onNavigate={nada} />],
   [
     'Registros por día',
     <RegistrosPorDia dias={[{ fecha: '2026-10-28', titulados: 2, empleadores: 1 }, { fecha: '2026-10-29', titulados: 0, empleadores: 0 }]} />
@@ -143,8 +141,7 @@ describe('Pruebas de independencia: textos generados con los datos', () => {
     'Pagaron con recursos propios 63 de 66 en Diplomado (95.5%) y 27 de 32 en Especialidad, Maestría o Doctorado (84.4%).',
     'Prueba exacta de Fisher Resultado oficial p = 0.1089',
     '1 de 4 celdas tiene frecuencia esperada menor que 5 (mínima 2.61): por eso el resultado oficial es la prueba exacta de Fisher (Yates solo como referencia).',
-    'No se rechaza H₀ (p = 0.1089 ≥ 0.05): no hay evidencia de asociación entre nivel del programa y financiamiento.',
-    'La UMSS es la institución preferida en 4 de 5 áreas; la excepción es Redes de Datos y Seguridad.'
+    'No se rechaza H₀ (p = 0.1089 ≥ 0.05): no hay evidencia de asociación entre nivel del programa y financiamiento.'
   ])('muestra: %s', (frase) => {
     expect(texto).toContain(frase);
   });
@@ -299,7 +296,7 @@ describe('Autenticación y administración', () => {
     const props = { activeTab: 'overview', setActiveTab: nada, onOpenReport: nada, tituladosCount: 1, empleadoresCount: 1, isOpenMobile: false, onCloseMobile: nada };
     expect(textoVisible(<Sidebar {...props} />)).not.toContain('Administración');
     const texto = textoVisible(<Sidebar {...props} esAdmin />);
-    for (const etiqueta of ['Administración', 'Panel de control', 'Usuarios', 'Titulados', 'Empleadores', 'Dashboard']) expect(texto).toContain(etiqueta);
+    for (const etiqueta of ['Administración', 'Panel de control', 'Usuarios', 'Envíos por revisar', 'Base de datos']) expect(texto).toContain(etiqueta);
   });
 
   it('la pantalla de acceso tiene CI, contraseña con botón para mostrarla y enlace a «Crear cuenta»', () => {

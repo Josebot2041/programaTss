@@ -292,6 +292,9 @@ CREATE INDEX IF NOT EXISTS titulados_estado_idx ON titulados (estado);
 ALTER TABLE empleadores ADD COLUMN IF NOT EXISTS estado TEXT NOT NULL DEFAULT 'oficial' CHECK (estado IN ('oficial', 'pendiente', 'archivado'));
 ALTER TABLE empleadores ADD COLUMN IF NOT EXISTS consentimiento_at TIMESTAMPTZ;
 ALTER TABLE empleadores ADD COLUMN IF NOT EXISTS huella_contacto TEXT;
+ALTER TABLE empleadores ADD COLUMN IF NOT EXISTS herramientas TEXT;
+ALTER TABLE titulados ADD COLUMN IF NOT EXISTS telefono TEXT;
+ALTER TABLE titulados ADD COLUMN IF NOT EXISTS linkedin TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS empleadores_huella_contacto_uq ON empleadores (huella_contacto) WHERE huella_contacto IS NOT NULL;
 CREATE INDEX IF NOT EXISTS empleadores_estado_idx ON empleadores (estado);
 
@@ -400,6 +403,8 @@ SELECT
   ARRAY(SELECT a.nombre FROM titulado_asignatura_no_util x JOIN asignaturas a ON a.id = x.asignatura_id
         WHERE x.titulado_id = t.id ORDER BY x.orden) AS asignaturas_no_utiles,
   t.red_contactos,
+  t.telefono,
+  t.linkedin,
   t.origen,
   t.estado,
   t.consentimiento_at,
@@ -430,6 +435,7 @@ SELECT
   ARRAY(SELECT c.nombre FROM empleador_cargo x JOIN cargos_empleador c ON c.id = x.cargo_id
         WHERE x.empleador_id = e.id ORDER BY x.orden) AS cargos,
   e.tendencias,
+  e.herramientas,
   e.habilidades,
   r.valores ->> 'item_01' AS item_01, r.valores ->> 'item_02' AS item_02, r.valores ->> 'item_03' AS item_03,
   r.valores ->> 'item_04' AS item_04, r.valores ->> 'item_05' AS item_05, r.valores ->> 'item_06' AS item_06,
