@@ -63,6 +63,8 @@ export interface Titulado {
   area_interes?: AreaPosgrado;
   institucion_preferida?: InstitucionPreferida;
   opinion_posgrado_fcyt?: Likert;
+  /** Cohorte: año de titulación (plan de mejoras, A08). */
+  anio_titulacion?: number;
   anios_vida_profesional?: number;
   anios_desempleado?: number;
   situacion_laboral: SituacionLaboral;
@@ -93,6 +95,8 @@ export interface Titulado {
   asignaturas_ventaja: AsignaturaVentaja[];
   asignaturas_no_utiles: AsignaturaNoUtil[];
   red_contactos?: SiNo;
+  telefono?: string;
+  linkedin?: string;
   /** Derivado de anios_vida_profesional (no es una columna de la base). */
   segmento?: Segmento;
 }
@@ -110,6 +114,8 @@ export interface Empleador {
   cargos: CargoEmpleador[];
   /** Pregunta abierta: tecnologías y tendencias que considera indispensables. */
   tendencias?: string;
+  /** Pregunta abierta: nuevas herramientas tecnológicas que debería manejar el titulado. */
+  herramientas?: string;
   /** Pregunta abierta: habilidades más valoradas. */
   habilidades?: string;
   /** Respuestas a las 18 afirmaciones, por código (item_01 … item_18). */

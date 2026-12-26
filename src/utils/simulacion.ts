@@ -1,10 +1,18 @@
 /**
- * Simulación de escenarios de decisión con el generador congruencial mixto de la materia
- * (Coss Bu, 2003): X(n+1) = (a · X(n) + c) mod m, con a = 8121, c = 28411 y m = 100 000.
+ * Simulación de escenarios de decisión con generadores congruenciales mixtos
+ * (Coss Bu, 2003): X(n+1) = (a · X(n) + c) mod m.
+ *
+ * - Generador de la materia (a = 8121, c = 28411, m = 100 000): se valida en la pestaña
+ *   «Generador» (período, uniformidad y corridas).
+ * - Generador de los escenarios (a = 1 664 525, c = 1 013 904 223, m = 2³²): también es mixto y
+ *   de período completo (Hull-Dobell: c impar y a − 1 múltiplo de 4), pero su período es 42 950
+ *   veces mayor. Plan de mejoras (A15, A17 y Anexo F): con el de la materia, 50 réplicas × 2 000
+ *   números agotaban el período completo, las réplicas dejaban de ser independientes y el χ² de
+ *   uniformidad salía «demasiado perfecto» (0,58).
  *
  * Reglas:
- * - Cada ejecución de un escenario usa como máximo un período del generador (100 000 números)
- *   para no repetir la secuencia; si se piden más réplicas, se ajustan y se informa.
+ * - Cada ejecución de un escenario usa como máximo el 10 % del período del generador, para que
+ *   las réplicas sean independientes; si se piden más réplicas, se ajustan y se informa.
  * - Cada titulado simulado consume un solo número U: su resultado se obtiene por transformada
  *   inversa sobre la distribución conjunta de sus decisiones.
  * - Las semillas son fijas (reproducibles); no se usa Math.random().
@@ -29,18 +37,36 @@ import {
 // Generador congruencial mixto
 // ---------------------------------------------------------------------------
 
+export interface ParametrosCongruencial {
+  a: number;
+  c: number;
+  m: number;
+}
+
+/** Generador de la materia (Coss Bu). */
 export const PARAMETROS_GENERADOR = { a: 8121, c: 28411, m: 100000 } as const;
-/** Período completo del generador (cumple las condiciones de Hull-Dobell). */
+/** Período completo del generador de la materia (cumple las condiciones de Hull-Dobell). */
 export const PERIODO = PARAMETROS_GENERADOR.m;
+
+/**
+ * Generador de los escenarios: mixto, m = 2³², período completo (c impar, a − 1 = 1 664 524 es
+ * múltiplo de 4). a · X < 2⁵³, así que el cálculo en doble precisión es exacto.
+ */
+export const PARAMETROS_SIMULACION = { a: 1664525, c: 1013904223, m: 4294967296 } as const;
+export const PERIODO_SIMULACION = PARAMETROS_SIMULACION.m;
+/** Fracción máxima del período que puede usar una ejecución (independencia de las réplicas). */
+export const FRACCION_MAXIMA_PERIODO = 0.1;
 
 export class GeneradorCongruencial {
   private x: number;
   readonly semilla: number;
+  readonly parametros: ParametrosCongruencial;
   /** Números U generados desde la creación. */
   usados = 0;
 
-  constructor(semilla: number) {
-    this.semilla = Math.abs(Math.floor(semilla)) % PARAMETROS_GENERADOR.m;
+  constructor(semilla: number, parametros: ParametrosCongruencial = PARAMETROS_GENERADOR) {
+    this.parametros = parametros;
+    this.semilla = Math.abs(Math.floor(semilla)) % parametros.m;
     this.x = this.semilla;
   }
 
@@ -51,7 +77,7 @@ export class GeneradorCongruencial {
 
   /** Siguiente número U(0, 1) = X / m. */
   siguiente(): number {
-    const { a, c, m } = PARAMETROS_GENERADOR;
+    const { a, c, m } = this.parametros;
     this.x = (a * this.x + c) % m;
     this.usados++;
     return this.x / m;
@@ -111,9 +137,9 @@ export function parametrosDesdeBase(titulados: Titulado[]): ParametrosBase {
   };
 }
 
-/** Réplicas que caben en un período, dado el consumo por réplica. */
-function ajustarReplicas(pedidas: number, consumoPorReplica: number) {
-  const maximo = Math.max(2, Math.floor(PERIODO / consumoPorReplica));
+/** Réplicas que caben en el 10 % del período del generador de escenarios, dado el consumo por réplica. */
+export function ajustarReplicas(pedidas: number, consumoPorReplica: number) {
+  const maximo = Math.max(2, Math.floor((PERIODO_SIMULACION * FRACCION_MAXIMA_PERIODO) / consumoPorReplica));
   const replicas = Math.max(2, Math.min(Math.floor(pedidas), maximo));
   return { replicas, maximo, ajustado: replicas !== Math.floor(pedidas) };
 }
@@ -169,7 +195,7 @@ type ResultadoTitulado = { tipo: 'no-interesado' } | { tipo: 'interesado'; area:
 
 export function simularEscenarioA(base: ParametrosBase, s: SupuestosA): ResultadoA {
   const { replicas, maximo, ajustado } = ajustarReplicas(s.replicas, s.poblacion);
-  const gen = new GeneradorCongruencial(s.semilla);
+  const gen = new GeneradorCongruencial(s.semilla, PARAMETROS_SIMULACION);
   const pI = base.interes.valor;
   const pF = base.fcyt.valor;
 
@@ -217,7 +243,7 @@ export function simularEscenarioA(base: ParametrosBase, s: SupuestosA): Resultad
     ajusteAreas: bondadAjuste(interesadosPorArea, base.areas.map((a) => a.probabilidad)),
     consumo: {
       usados: gen.usados,
-      periodo: PERIODO,
+      periodo: PERIODO_SIMULACION,
       replicasAjustadas: ajustado,
       replicasPedidas: s.replicas,
       replicasMaximas: maximo,
@@ -235,6 +261,11 @@ export interface SupuestosB {
   replicas: number;
   /** Misma conversión del escenario A: P(inscribirse sin beca) = P(FCyT) · conversión. */
   conversion: number;
+  /**
+   * P(inscribirse sin beca) fijada directamente. Si se indica, reemplaza P(FCyT) · conversión.
+   * El informe 2 usó 10 % (supuesto del grupo), con lo que reproduce 90,2 → 109,7 inscritos.
+   */
+  probSinBeca?: number;
   /** Cuántas veces aumenta la probabilidad de inscribirse con beca. Supuesto del informe: 2. */
   multiplicadorBeca: number;
   /** Proporción de becados con convenios. Meta del plan de acción: 30 %. */
@@ -249,9 +280,11 @@ export interface ResultadoB {
   convenio: IntervaloConfianza | null;
   esperadoActual: number;
   esperadoConvenio: number;
-  /** Convenio − actual, con prueba t de Welch. */
+  /** Convenio − actual, con su intervalo de confianza (Welch-Satterthwaite). */
   diferencia: ResultadoWelch | null;
   incremento: number;
+  /** Réplicas necesarias para estimar cada media con error ±ERROR_INSCRITOS al 95 %: n ≥ (z·s/E)². */
+  replicasNecesarias: number;
   replicas: number;
   porReplicaActual: number[];
   porReplicaConvenio: number[];
@@ -260,9 +293,9 @@ export interface ResultadoB {
 
 export function simularEscenarioB(base: ParametrosBase, s: SupuestosB): ResultadoB {
   const { replicas, maximo, ajustado } = ajustarReplicas(s.replicas, 2 * s.poblacion);
-  const gen = new GeneradorCongruencial(s.semilla);
+  const gen = new GeneradorCongruencial(s.semilla, PARAMETROS_SIMULACION);
   const pI = base.interes.valor;
-  const pSin = base.fcyt.valor * s.conversion;
+  const pSin = s.probSinBeca ?? base.fcyt.valor * s.conversion;
   const pCon = Math.min(1, pSin * s.multiplicadorBeca);
 
   // Un titulado: no interesado / interesado con o sin beca, que se inscribe o no
@@ -300,18 +333,61 @@ export function simularEscenarioB(base: ParametrosBase, s: SupuestosB): Resultad
     esperadoConvenio: esperado(s.metaBecas),
     diferencia: pruebaTWelch(porReplicaActual, porReplicaConvenio),
     incremento: actual && convenio && actual.media > 0 ? (100 * (convenio.media - actual.media)) / actual.media : 0,
+    replicasNecesarias: replicasNecesarias(Math.max(actual?.desviacion ?? 0, convenio?.desviacion ?? 0), ERROR_INSCRITOS),
     replicas,
     porReplicaActual,
     porReplicaConvenio,
     consumo: {
       usados: gen.usados,
-      periodo: PERIODO,
+      periodo: PERIODO_SIMULACION,
       replicasAjustadas: ajustado,
       replicasPedidas: s.replicas,
       replicasMaximas: maximo,
       siguienteSemilla: gen.ultimoX
     }
   };
+}
+
+/** Error aceptado al estimar la media de inscritos del escenario B (≈ 3 % de la media). */
+export const ERROR_INSCRITOS = 3;
+
+/** n ≥ (z₀.₀₂₅ · s / E)² (Coss Bu; Law, 2015): réplicas para un error E con 95 % de confianza. */
+export function replicasNecesarias(desviacion: number, error: number, z = 1.96): number {
+  if (!(desviacion > 0) || !(error > 0)) return 0;
+  return Math.ceil(((z * desviacion) / error) ** 2);
+}
+
+export interface FilaSensibilidad {
+  factor: string;
+  variacion: number;
+  esperadoActual: number;
+  esperadoConvenio: number;
+  incremento: number;
+}
+
+/**
+ * Análisis de sensibilidad del escenario B (A15): valor esperado de inscritos cuando la población
+ * (matrícula potencial) y la probabilidad de inscribirse sin beca (conversión) cambian ±5 % y ±10 %.
+ */
+export function sensibilidadB(base: ParametrosBase, s: SupuestosB): FilaSensibilidad[] {
+  const pSin0 = s.probSinBeca ?? base.fcyt.valor * s.conversion;
+  const esperado = (poblacion: number, pSin: number, pBeca: number) => {
+    const pCon = Math.min(1, pSin * s.multiplicadorBeca);
+    return poblacion * base.interes.valor * (pBeca * pCon + (1 - pBeca) * pSin);
+  };
+  const filas: FilaSensibilidad[] = [];
+  for (const [factor, aplicar] of [
+    ['Matrícula potencial (población)', (v: number) => ({ pob: s.poblacion * (1 + v), p: pSin0 })],
+    ['Conversión (P de inscribirse sin beca)', (v: number) => ({ pob: s.poblacion, p: pSin0 * (1 + v) })]
+  ] as const) {
+    for (const v of [-0.1, -0.05, 0, 0.05, 0.1]) {
+      const { pob, p } = aplicar(v);
+      const a = esperado(pob, p, base.becaActual.valor);
+      const c = esperado(pob, p, s.metaBecas);
+      filas.push({ factor, variacion: v, esperadoActual: a, esperadoConvenio: c, incremento: a > 0 ? (100 * (c - a)) / a : 0 });
+    }
+  }
+  return filas;
 }
 
 // ---------------------------------------------------------------------------
@@ -341,7 +417,7 @@ export interface ResultadoC {
 
 export function simularEscenarioC(base: ParametrosBase, s: SupuestosC): ResultadoC {
   const { replicas, maximo, ajustado } = ajustarReplicas(s.replicas, 2 * s.poblacion);
-  const gen = new GeneradorCongruencial(s.semilla);
+  const gen = new GeneradorCongruencial(s.semilla, PARAMETROS_SIMULACION);
   const k = base.tiempos.length;
   const real = base.tiempos.map((t) => t.probabilidad);
   const lentos = base.tiempos.map((t) => !TIEMPOS_RAPIDOS.includes(t.categoria));
@@ -388,7 +464,7 @@ export function simularEscenarioC(base: ParametrosBase, s: SupuestosC): Resultad
     replicas,
     consumo: {
       usados: gen.usados,
-      periodo: PERIODO,
+      periodo: PERIODO_SIMULACION,
       replicasAjustadas: ajustado,
       replicasPedidas: s.replicas,
       replicasMaximas: maximo,
@@ -450,9 +526,10 @@ export function validarGenerador(semilla: number, muestra = 10000): ValidacionGe
 
 /** Supuestos del informe y semillas fijas: valores iniciales de la pestaña y del informe PDF. */
 export const SUPUESTOS_INFORME: { A: SupuestosA; B: SupuestosB; C: SupuestosC } = {
-  A: { poblacion: 1000, replicas: 40, conversion: 0.35, umbral: 15, semilla: 45217 },
-  B: { poblacion: 1000, replicas: 30, conversion: 0.35, multiplicadorBeca: 2, metaBecas: 0.3, semilla: 78901 },
-  C: { poblacion: 1000, replicas: 40, reduccion: 0.5, semilla: 24680 }
+  A: { poblacion: 1000, replicas: 50, conversion: 0.35, umbral: 15, semilla: 45217 },
+  // Escenario B con los parámetros del informe 2 (A15): 50 réplicas y P(inscribirse sin beca) = 10 %.
+  B: { poblacion: 1000, replicas: 50, conversion: 0.35, probSinBeca: 0.1, multiplicadorBeca: 2, metaBecas: 0.3, semilla: 78901 },
+  C: { poblacion: 1000, replicas: 50, reduccion: 0.5, semilla: 24680 }
 };
 
 /** Áreas y tiempos en el orden del catálogo (para las etiquetas de la interfaz). */

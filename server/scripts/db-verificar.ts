@@ -1,7 +1,7 @@
 /**
  * npm run db:verificar — comprueba que la base normalizada reproduce la base oficial:
  *
- *   1. v_titulados y v_empleadores tienen 148 y 51 registros oficiales.
+ *   1. v_titulados y v_empleadores tienen 179 y 78 registros oficiales (base del informe 3).
  *   2. Esos registros son idénticos a los que el importador lee del Excel.
  *   3. Los valores de control (hoja Resultados del exportador: HU1 a HU4, pruebas de
  *      independencia e índices de empleadores) son los mismos calculados desde la base
@@ -15,9 +15,9 @@ import { importarArchivo, NOMBRE_BASE_REAL } from '../../src/utils/importador';
 import { pool } from '../db';
 import { empleadorDeFila, tituladoDeFila } from '../repositorio';
 
-const ESPERADO = { titulados: 148, empleadores: 51 };
+const ESPERADO = { titulados: 179, empleadores: 78 };
 
-const archivo = await readFile(new URL(`../../public/data/${NOMBRE_BASE_REAL}`, import.meta.url));
+const archivo = await readFile(new URL(`../../data/privado/${NOMBRE_BASE_REAL}`, import.meta.url));
 const excel = await importarArchivo(
   archivo.buffer.slice(archivo.byteOffset, archivo.byteOffset + archivo.byteLength) as ArrayBuffer,
   NOMBRE_BASE_REAL

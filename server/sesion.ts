@@ -123,3 +123,21 @@ export function crearLimiteLogin(): express.RequestHandler {
     }
   });
 }
+
+/**
+ * Límite de envíos de encuestas por IP (plan de mejoras, A12): 5 por hora por defecto
+ * (LIMITE_ENVIOS_HORA en .env). Frena los envíos repetidos o automatizados sin pedir cuenta.
+ */
+export function crearLimiteEnvios(): express.RequestHandler {
+  const limite = Number(process.env.LIMITE_ENVIOS_HORA) > 0 ? Number(process.env.LIMITE_ENVIOS_HORA) : 5;
+  return rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit: limite,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    keyGenerator: (req) => ipKeyGenerator(req.ip ?? ''),
+    handler: (_req, res) => {
+      res.status(429).json({ error: 'Se recibieron demasiadas encuestas desde esta conexión. Intente de nuevo en una hora.' });
+    }
+  });
+}

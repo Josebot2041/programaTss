@@ -11,8 +11,9 @@ que iniciar sesión con una cuenta (CI y contraseña); los administradores tiene
 Los datos se piden a la API solo con la sesión iniciada, y se vuelven a pedir al iniciar sesión, al
 guardar una encuesta y al volver a la pestaña. La barra superior indica siempre de dónde vienen:
 «Base de datos · N titulados» o, en naranja y con «Reintentar», «Respaldo Excel (sin conexión)».
-El Excel de `public/data/` se usa solo si la API no responde o falla (5xx); si la sesión venció
-(401) se vuelve al login. Las encuestas siempre se guardan en la base: sin conexión, el formulario
+La base oficial (`data/privado/Base_Limpia_Titulados_Empleadores.xlsx`) ya no es un archivo público:
+solo la entrega la API a administradores (`GET /api/admin/base`). Si la API falla (5xx), el panel lo
+indica; si la sesión venció (401) se vuelve al login. Las encuestas siempre se guardan en la base: sin conexión, el formulario
 avisa que no se guardaron.
 
 ## Requisitos
@@ -65,8 +66,8 @@ avisa que no se guardaron.
    Si la base tiene el esquema anterior (sin normalizar), sus tablas se mueven al esquema
    `legacy` y el paso siguiente migra las encuestas de formularios.
 
-5. **Cargar los catálogos y la base oficial** desde `public/data/Base_Limpia_Titulados_Empleadores.xlsx`
-   (148 titulados, 51 empleadores y 18 afirmaciones):
+5. **Cargar los catálogos y la base oficial** desde `data/privado/Base_Limpia_Titulados_Empleadores.xlsx`
+   (179 titulados, 78 empleadores y 18 afirmaciones):
 
    ```bash
    npm run db:seed
@@ -232,3 +233,40 @@ export default async function handler(req, res) {
 ```
 
 El relevamiento técnico inicial y el plan de correcciones están en [RELEVAMIENTO.md](RELEVAMIENTO.md).
+
+
+## Plan de mejoras (evaluación cruzada del Grupo 8, diciembre de 2026)
+
+Cambios de la rama `mejoras-interfaz` para atender el plan de mejoras A01–A19. El detalle, con la
+trazabilidad historia de usuario → módulo → prueba → evidencia, está en
+[docs/PLAN_DE_MEJORAS.md](docs/PLAN_DE_MEJORAS.md).
+
+- **Privacidad (A03, A13):** aviso de privacidad y casilla de consentimiento obligatoria en las dos
+  encuestas; la base oficial salió de `public/`; las cuentas nuevas nacen desactivadas hasta que un
+  administrador las activa; cabeceras de seguridad con `helmet`; tras enviar, un visitante sin sesión
+  ya no ve el enlace al panel.
+- **Duplicados e integridad (A12):** correo opcional guardado solo como huella HMAC-SHA256 con índice
+  único; campo trampa; límite de envíos por IP (`LIMITE_ENVIOS_HORA`, 5 por defecto); los envíos
+  entran como `pendiente` y no se mezclan con la base oficial hasta que el administrador los aprueba
+  en **Administración → Envíos por revisar**.
+- **Formulario (A05, A08, A10, A11, A14):** año de titulación (cohorte); años con hasta 2 decimales
+  (se rechazan `1e1`, `0x10`, `1.234`); ramas por perfil (asalariado, emprendimiento, no trabaja);
+  catálogo único de instituciones (con IBNORCA); los valores sin catálogo se recodifican o se avisan.
+- **Simulación (A07, A15, A17):** la pantalla «Simulación de escenarios» está en el menú; el
+  escenario B usa por defecto los parámetros del informe 2 (50 réplicas, P(inscribirse sin beca) =
+  10 %) y su valor esperado reproduce 90,2 → 109,7; los escenarios usan un generador mixto de
+  período 2³² (menos del 10 % del período por ejecución); la diferencia se informa con su IC y hay
+  análisis de sensibilidad.
+- **Estadística (A16, A09):** regla única χ² de Pearson / Fisher en 2×2 con E < 5 / sin conclusión si
+  no se cumple Cochran; el índice Likert de empleadores explica que 50 = «parcialmente de acuerdo».
+- **Pruebas:** las pruebas unitarias usan una base congelada (`tests/fixtures/base_congelada_148.xlsx`);
+  `server/envios.test.ts` y `tests/plan-mejoras.spec.ts` prueban los cambios.
+
+### Al desplegar esta versión
+
+1. Agregar `HUELLA_SECRET` (32+ caracteres al azar) y, si se quiere, `LIMITE_ENVIOS_HORA` en las
+   variables de entorno del servidor.
+2. Ejecutar `npm run db:init` una vez contra la base de producción: agrega las columnas nuevas y deja
+   como `pendiente` los envíos de formulario anteriores (p. ej. los de prueba 185 y 186 y la
+   organización 79), que dejan de contar en los análisis hasta que se revisen.
+3. Rotar `SESSION_SECRET` si alguna vez se compartió el archivo `.env`.

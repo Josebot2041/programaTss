@@ -138,6 +138,7 @@ const COLUMNAS_TITULADO: ColumnaSimple[] = [
   likert('opinion_posgrado_fcyt'),
   texto('anios_vida_profesional'),
   texto('anios_desempleado'),
+  texto('anio_titulacion'),
   texto('situacion_laboral'),
   texto('empresa'),
   fk('rubro', 'rubros'),
@@ -160,7 +161,9 @@ const COLUMNAS_TITULADO: ColumnaSimple[] = [
   texto('numero_empleos'),
   likert('satisfaccion_global'),
   likert('concordancia_formacion'),
-  texto('red_contactos')
+  texto('red_contactos'),
+  texto('telefono'),
+  texto('linkedin')
 ];
 
 const LISTAS_TITULADO: ColumnaLista[] = [
@@ -181,6 +184,7 @@ const COLUMNAS_EMPLEADOR: ColumnaSimple[] = [
   texto('nivel_demandado'),
   texto('medio_convocatoria'),
   texto('tendencias'),
+  texto('herramientas'),
   texto('habilidades')
 ];
 
@@ -192,8 +196,16 @@ const LISTAS_EMPLEADOR: ColumnaLista[] = [
 // Escritura
 // ---------------------------------------------------------------------------
 
+export type Estado = 'oficial' | 'pendiente' | 'archivado';
+
 export interface DatosInsercion {
   origen: Origen;
+  /** Estado del registro (por defecto 'oficial'; los formularios públicos entran 'pendiente'). */
+  estado?: Estado;
+  /** Momento en que se aceptó el aviso de privacidad (formularios públicos). */
+  consentimiento?: Date;
+  /** HMAC del correo opcional, para el control de duplicados. */
+  huella?: string;
   /** Id a conservar (base oficial o migración); sin él lo asigna la base. */
   id?: number;
   /** Fecha de creación a conservar al recargar un registro. */
@@ -211,6 +223,18 @@ async function insertarFila(db: pg.ClientBase, tabla: Tabla, ids: Ids, r: Regist
   });
   nombres.push('origen');
   valores.push(datos.origen);
+  if (datos.estado) {
+    nombres.push('estado');
+    valores.push(datos.estado);
+  }
+  if (datos.consentimiento) {
+    nombres.push('consentimiento_at');
+    valores.push(datos.consentimiento);
+  }
+  if (datos.huella) {
+    nombres.push('huella_contacto');
+    valores.push(datos.huella);
+  }
   if (datos.id !== undefined) {
     nombres.push('id');
     valores.push(datos.id);
@@ -274,8 +298,8 @@ export async function insertarEmpleador(db: pg.ClientBase, ids: Ids, e: Omit<Emp
 // ---------------------------------------------------------------------------
 
 /** Columnas de datos de las vistas (sin id, origen ni created_at): las del importador. */
-export const CAMPOS_TITULADO = COLUMNAS_TITULADOS.map((c) => c.nombre).filter((n) => n !== 'id');
-export const CAMPOS_EMPLEADOR = COLUMNAS_EMPLEADORES.map((c) => c.nombre).filter((n) => n !== 'id');
+export const CAMPOS_TITULADO = [...COLUMNAS_TITULADOS.map((c) => c.nombre).filter((n) => n !== 'id'), 'telefono', 'linkedin'];
+export const CAMPOS_EMPLEADOR = [...COLUMNAS_EMPLEADORES.map((c) => c.nombre).filter((n) => n !== 'id'), 'herramientas'];
 
 const CODIGOS = new Set(CODIGOS_ITEMS);
 

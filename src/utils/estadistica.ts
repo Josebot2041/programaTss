@@ -577,14 +577,17 @@ export interface PruebaIndependencia {
   /** Hay al menos una frecuencia esperada menor que 5. */
   hayEsperadaMenor5: boolean;
   /**
-   * Regla del grupo. Tablas 2×2: Fisher si alguna E < 5; si no, chi-cuadrado con Yates.
-   * Tablas mayores: chi-cuadrado sin corrección.
+   * Regla única declarada (plan de mejoras, acción A16), la misma del informe:
+   * - χ² de Pearson (sin corrección) si todas las frecuencias esperadas son ≥ 5.
+   * - Tablas 2×2 con alguna E < 5: prueba exacta de Fisher (Yates se muestra como referencia).
+   * - Tablas mayores que no cumplen Cochran: se informa que hay que agrupar categorías y no se
+   *   saca conclusión automática (ver aproximacionAdecuada).
    */
   metodoOficial: MetodoOficial;
   /** Estadístico χ² del resultado oficial (null si el oficial es Fisher). */
   estadisticoOficial: number | null;
   pValorOficial: number;
-  /** V de Cramér del chi-cuadrado oficial (con Yates en 2×2, como en el informe). */
+  /** V de Cramér calculada con el χ² de Pearson (sin corrección), como en el informe. */
   vCramer: number;
   /** Tablas mayores que 2×2: regla de Cochran (≤ 20 % de celdas con E < 5 y ninguna < 1). */
   aproximacionAdecuada: boolean;
@@ -604,12 +607,14 @@ export function pruebaIndependencia(tabla: TablaCruzada, alfa = 0.05): PruebaInd
   const fisher = es2x2 ? fisherExacto2x2(tabla.observadas) : null;
   const hayEsperadaMenor5 = sinCorreccion.celdasEsperadaMenor5 > 0;
 
-  let metodoOficial: MetodoOficial = 'chi2';
-  if (es2x2) metodoOficial = hayEsperadaMenor5 ? 'fisher' : 'yates';
+  // Regla única (A16): Pearson si todas las E ≥ 5; Fisher en 2×2 con alguna E < 5.
+  const metodoOficial: MetodoOficial = es2x2 && hayEsperadaMenor5 ? 'fisher' : 'chi2';
 
-  const chiOficial = metodoOficial === 'chi2' ? sinCorreccion : (yates ?? sinCorreccion);
-  const pValorOficial =
-    metodoOficial === 'fisher' ? (fisher?.pValor ?? 1) : metodoOficial === 'yates' ? (yates?.pValor ?? 1) : sinCorreccion.pValor;
+  const chiOficial = sinCorreccion;
+  const pValorOficial = metodoOficial === 'fisher' ? (fisher?.pValor ?? 1) : sinCorreccion.pValor;
+  // Cochran: ≤ 20 % de celdas con E < 5 y ninguna E < 1. En 2×2 con E < 5 ya se usa Fisher.
+  const cumpleCochran = sinCorreccion.celdasEsperadaMenor5 / sinCorreccion.totalCeldas <= 0.2 && sinCorreccion.esperadaMinima >= 1;
+  const aproximacionAdecuada = metodoOficial === 'fisher' || cumpleCochran;
 
   return {
     tabla,
@@ -622,9 +627,9 @@ export function pruebaIndependencia(tabla: TablaCruzada, alfa = 0.05): PruebaInd
     estadisticoOficial: metodoOficial === 'fisher' ? null : chiOficial.estadistico,
     pValorOficial,
     vCramer: chiOficial.vCramer,
-    aproximacionAdecuada:
-      es2x2 || (sinCorreccion.celdasEsperadaMenor5 / sinCorreccion.totalCeldas <= 0.2 && sinCorreccion.esperadaMinima >= 1),
-    rechazaH0: pValorOficial < alfa,
+    aproximacionAdecuada,
+    // Sin aproximación adecuada no se afirma dependencia (hay que agrupar categorías primero).
+    rechazaH0: aproximacionAdecuada && pValorOficial < alfa,
     alfa
   };
 }
@@ -692,4 +697,134 @@ export function indiceAcuerdo(
     nValidas,
     indice: nValidas > 0 ? ((ta + 0.5 * pa) / nValidas) * 100 : null
   };
+}
+
+// ---------------------------------------------------------------------------
+// Medidas completas, intervalos, prueba por capas y comparación de índices
+// ---------------------------------------------------------------------------
+
+export interface ResumenCompleto extends Descriptivos {
+  suma: number;
+  modas: number[];
+  frecuenciaModa: number;
+  sumaCuadrados: number;
+  /** Coeficiente de variación en %; null si la media es 0. */
+  cv: number | null;
+  p90: number;
+  ric: number;
+  vallaInferior: number;
+  vallaSuperior: number;
+  atipicos: number[];
+  /** Asimetría muestral (COEFICIENTE.ASIMETRIA de Excel); null si n < 3. */
+  asimetria: number | null;
+}
+
+/** Calcula todas las medidas descriptivas, de posición y forma reutilizando `descriptivos` y `percentil`. */
+export function resumenCompleto(valores: number[]): ResumenCompleto | null {
+  const validos = valores.filter((x) => Number.isFinite(x));
+  const d = descriptivos(validos);
+  if (!d) return null;
+  const ordenados = [...validos].sort((a, b) => a - b);
+  const suma = sumar(ordenados);
+  const conteo = new Map<number, number>();
+  for (const x of ordenados) conteo.set(x, (conteo.get(x) ?? 0) + 1);
+  const frecuenciaModa = Math.max(...conteo.values());
+  const modas = frecuenciaModa > 1 ? [...conteo].filter(([, f]) => f === frecuenciaModa).map(([x]) => x) : [];
+  const sumaCuadrados = ordenados.reduce((acc, x) => acc + (x - d.media) ** 2, 0);
+  const ric = d.q3 - d.q1;
+  const vallaInferior = d.q1 - 1.5 * ric;
+  const vallaSuperior = d.q3 + 1.5 * ric;
+  let asimetria: number | null = null;
+  if (d.n >= 3) {
+    asimetria =
+      d.desviacion === 0
+        ? 0
+        : (d.n / ((d.n - 1) * (d.n - 2))) * ordenados.reduce((acc, x) => acc + ((x - d.media) / d.desviacion) ** 3, 0);
+  }
+  return {
+    ...d,
+    suma,
+    modas,
+    frecuenciaModa,
+    sumaCuadrados,
+    cv: d.media === 0 ? null : (d.desviacion / d.media) * 100,
+    p90: percentil(ordenados, 0.9),
+    ric,
+    vallaInferior,
+    vallaSuperior,
+    atipicos: ordenados.filter((x) => x < vallaInferior || x > vallaSuperior),
+    asimetria
+  };
+}
+
+export interface FilaFrecuenciaIntervalo extends Intervalo {
+  etiqueta: string;
+  marca: number;
+  fi: number;
+  hi: number;
+  Fi: number;
+  Hi: number;
+}
+
+/** Tabla de frecuencias por intervalos [desde, hasta) reutilizando `histograma`. */
+export function tablaFrecuenciasIntervalos(valores: number[], ancho: number, inicio = 0): FilaFrecuenciaIntervalo[] {
+  const validos = valores.filter((x) => Number.isFinite(x));
+  if (validos.length === 0 || !(ancho > 0)) return [];
+  const intervalos = histograma(validos, ancho, inicio);
+  const n = validos.length;
+  let acumulada = 0;
+  return intervalos.map((iv) => {
+    acumulada += iv.n;
+    return {
+      ...iv,
+      etiqueta: `[${iv.desde}, ${iv.hasta})`,
+      marca: iv.desde + ancho / 2,
+      fi: iv.n,
+      hi: iv.n / n,
+      Fi: acumulada,
+      Hi: acumulada / n
+    };
+  });
+}
+
+export interface ResultadoChiPorCapas {
+  capas: Array<PruebaIndependencia | null>;
+  calculadas: number;
+  significativas: number;
+  chi2: number;
+  gl: number;
+  pValor: number | null;
+  alfa: number;
+}
+
+/** Prueba chi-cuadrado estratificada por capas, reutilizando `pruebaIndependencia` y `chiCuadradoPValor`. */
+export function chiPorCapas(tablas: TablaCruzada[], alfa = 0.05): ResultadoChiPorCapas {
+  const capas = tablas.map((t) => pruebaIndependencia(t, alfa));
+  const validas = capas.filter((c): c is PruebaIndependencia => c !== null);
+  const chi2 = validas.reduce((acc, c) => acc + c.sinCorreccion.estadistico, 0);
+  const gl = validas.reduce((acc, c) => acc + c.sinCorreccion.gl, 0);
+  const significativas = validas.filter((c) => c.pValorOficial < alfa).length;
+  return {
+    capas,
+    calculadas: validas.length,
+    significativas,
+    chi2,
+    gl,
+    pValor: validas.length > 0 && gl > 0 ? chiCuadradoPValor(chi2, gl) : null,
+    alfa
+  };
+}
+
+export type SemaforoBrecha = 'alineado' | 'moderada' | 'critica';
+
+/** Brecha (empleadores − titulados) en índice 0–100 y semáforo: |brecha| < 10 alineado, < 20 moderada, ≥ 20 crítica. */
+export function compararIndices(
+  indiceEmp: number | null,
+  indiceTit: number | null
+): { brecha: number | null; semaforo: SemaforoBrecha | null } {
+  if (indiceEmp === null || indiceTit === null) return { brecha: null, semaforo: null };
+  const brecha = indiceEmp - indiceTit;
+  const abs = Math.abs(brecha);
+  const semaforo: SemaforoBrecha = abs < 10 ? 'alineado' : abs < 20 ? 'moderada' : 'critica';
+  return { brecha, semaforo };
 }

@@ -139,13 +139,15 @@ export interface Columna {
   nombre: string;
   def: TipoColumna;
   obligatoria?: boolean;
+  /** Columna agregada después de la base oficial (p. ej. la cohorte): si falta, no se avisa. */
+  nueva?: boolean;
 }
 
 const categoria = (catalogo: readonly string[], alias?: Record<string, string>): TipoColumna => ({
   tipo: 'categoria',
   dic: crearDiccionario(catalogo, alias)
 });
-const lista = (catalogo: readonly string[]): TipoColumna => ({ tipo: 'lista', dic: crearDiccionario(catalogo) });
+const lista = (catalogo: readonly string[], alias?: Record<string, string>): TipoColumna => ({ tipo: 'lista', dic: crearDiccionario(catalogo, alias) });
 
 /** Columnas de la hoja Titulados, en el orden de la base real. */
 export const COLUMNAS_TITULADOS: Columna[] = [
@@ -163,6 +165,7 @@ export const COLUMNAS_TITULADOS: Columna[] = [
   { nombre: 'opinion_posgrado_fcyt', def: { tipo: 'likert' } },
   { nombre: 'anios_vida_profesional', def: { tipo: 'numero', min: 0, max: 60 } },
   { nombre: 'anios_desempleado', def: { tipo: 'numero', min: 0, max: 60 } },
+  { nombre: 'anio_titulacion', def: { tipo: 'numero', min: 1990, max: 2026 }, nueva: true },
   { nombre: 'situacion_laboral', def: categoria(SITUACIONES_LABORALES), obligatoria: true },
   { nombre: 'empresa', def: { tipo: 'texto' } },
   { nombre: 'rubro', def: categoria(RUBROS_TITULADO) },
@@ -204,7 +207,8 @@ export const COLUMNAS_EMPLEADORES: Columna[] = [
   { nombre: 'posibilidad_contratacion', def: categoria(POSIBILIDADES_CONTRATACION) },
   { nombre: 'nivel_demandado', def: categoria(NIVELES_DEMANDADOS) },
   { nombre: 'medio_convocatoria', def: categoria(MEDIOS_CONVOCATORIA) },
-  { nombre: 'cargos', def: lista(CARGOS_EMPLEADOR) },
+  // A14: el error de tipeo de la base se recodifica en lugar de descartarse
+  { nombre: 'cargos', def: lista(CARGOS_EMPLEADOR, { 'Control de calidad se software': 'Control de calidad de software' }) },
   { nombre: 'tendencias', def: { tipo: 'texto' } },
   { nombre: 'habilidades', def: { tipo: 'texto' } },
   ...CODIGOS_ITEMS.map((codigo): Columna => ({ nombre: codigo, def: { tipo: 'likertEmpleador' } }))
@@ -296,7 +300,7 @@ function convertirHoja(
   filas[0].forEach((enc, i) => indice.set(claveEncabezado(enc), i));
 
   for (const col of columnas) {
-    if (!indice.has(col.nombre)) {
+    if (!indice.has(col.nombre) && !col.nueva) {
       problemas.push({
         hoja,
         fila: 1,
@@ -501,17 +505,21 @@ export async function importarArchivo(datos: ArrayBuffer, nombreArchivo: string)
   return importarLibro(xlsx, leerLibro(xlsx, datos, nombreArchivo));
 }
 
-/** Nombre de la base real incluida en la aplicación (carpeta public/data). */
+/** Nombre de la base oficial (guardada en data/privado del servidor, fuera de public/). */
 export const NOMBRE_BASE_REAL = 'Base_Limpia_Titulados_Empleadores.xlsx';
 
 /**
- * Descarga e importa la base real incluida en la aplicación. La ruta se arma aquí y no al
- * cargar el módulo, porque import.meta.env solo existe en Vite (el seed lo usa desde Node).
+ * Descarga e importa la base oficial. Plan de mejoras (A03 y A13): ya no es un archivo estático
+ * público; la API la entrega solo a administradores con sesión (GET /api/admin/base).
  */
 export async function cargarBaseReal(): Promise<ResultadoImportacion> {
-  const respuesta = await fetch(`${import.meta.env.BASE_URL}data/${NOMBRE_BASE_REAL}`);
+  const respuesta = await fetch('/api/admin/base', { credentials: 'same-origin' });
   if (!respuesta.ok) {
-    throw new Error(`No se pudo descargar ${NOMBRE_BASE_REAL} (HTTP ${respuesta.status})`);
+    throw new Error(
+      respuesta.status === 401 || respuesta.status === 403
+        ? 'La base oficial solo está disponible para administradores con sesión iniciada.'
+        : `No se pudo descargar ${NOMBRE_BASE_REAL} (HTTP ${respuesta.status})`
+    );
   }
   return importarArchivo(await respuesta.arrayBuffer(), NOMBRE_BASE_REAL);
 }

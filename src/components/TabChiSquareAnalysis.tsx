@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { Titulado } from '../types';
-import { PRUEBAS_INDEPENDENCIA, tablaAreaInstitucion, type DefinicionPrueba } from '../utils/analisis';
+import { PRUEBAS_INDEPENDENCIA, type DefinicionPrueba } from '../utils/analisis';
 import {
   crearTablaCruzada,
   NOMBRE_METODO,
@@ -9,9 +10,9 @@ import {
   type PruebaIndependencia,
   type TablaCruzada
 } from '../utils/estadistica';
-import { num, pct, porcentaje, textoP, unirDos, unirLista } from '../utils/formato';
-import { EncabezadoPagina, Nota, Panel, Seccion, Selector } from './ui/Estructura';
-import { MapaCalor } from './graficos/MapaCalor';
+import { num, textoP, unirDos, unirLista } from '../utils/formato';
+import { EncabezadoPagina, Nota, Panel, Seccion } from './ui/Estructura';
+import { ExploradorCrucesPanel, ExploradorFrecuenciasPanel } from './analisis/ExploradoresLibres';
 
 interface TabChiSquareAnalysisProps {
   titulados: Titulado[];
@@ -21,29 +22,6 @@ const ALFA = 0.05;
 
 /** p-valor con 4 decimales (o "< 0.0001"). */
 const pValor = (p: number | null | undefined) => (p === null || p === undefined ? '—' : p < 0.0001 ? '< 0.0001' : p.toFixed(4));
-
-/** Porcentaje de la columna `j` dentro de la fila `i`. */
-const pctFila = (t: TablaCruzada, i: number, j: number) => porcentaje(t.observadas[i][j], t.totalesFila[i]);
-
-/** Interpretación de los datos de cada prueba (una línea, generada con la tabla). */
-function interpretarTabla(id: string, t: TablaCruzada): string {
-  switch (id) {
-    case 'nivel-financiamiento':
-      return `Pagaron con recursos propios ${t.observadas[0][0]} de ${t.totalesFila[0]} en Diplomado (${pct(pctFila(t, 0, 0))}) y ${t.observadas[1][0]} de ${t.totalesFila[1]} en Especialidad, Maestría o Doctorado (${pct(pctFila(t, 1, 0))}).`;
-    case 'edad-formacion':
-      return `Cursó un posgrado el ${pct(pctFila(t, 0, 0))} de los titulados de 30 años o menos y el ${pct(pctFila(t, 1, 0))} de los mayores de 30.`;
-    case 'sector-remuneracion':
-      return `Gana más de Bs. 7 000 el ${pct(pctFila(t, 0, 1))} en el sector privado y el ${pct(pctFila(t, 1, 1))} en el público.`;
-    case 'area-institucion': {
-      const otras = t.filas.filter((_, i) => t.observadas[i].indexOf(Math.max(...t.observadas[i])) !== 0);
-      return otras.length === 0
-        ? 'La UMSS es la institución preferida en todas las áreas.'
-        : `La UMSS es la institución preferida en ${t.filas.length - otras.length} de ${t.filas.length} áreas; la excepción es ${unirLista(otras)}.`;
-    }
-    default:
-      return '';
-  }
-}
 
 /** Lectura convencional de la V de Cramér. */
 function intensidad(v: number): string {
@@ -56,6 +34,10 @@ function intensidad(v: number): string {
 /** Una línea con la decisión estadística del resultado oficial. */
 function textoDecision(p: PruebaIndependencia, def?: DefinicionPrueba): string {
   const variables = def ? unirDos(def.variableFilas.toLowerCase(), def.variableColumnas.toLowerCase()) : 'las variables';
+  // Sin la condición de Cochran no se concluye nada (plan de mejoras, A16 y A17).
+  if (!p.aproximacionAdecuada) {
+    return `No se saca conclusión: la tabla no cumple la regla de Cochran (${textoP(p.pValorOficial)} solo es referencial). Hay que agrupar categorías y volver a probar.`;
+  }
   return p.rechazaH0
     ? `Se rechaza H₀ (${textoP(p.pValorOficial)} < ${ALFA}): hay asociación entre ${variables}, de intensidad ${intensidad(p.vCramer)} (V = ${num(p.vCramer, 3)}).`
     : `No se rechaza H₀ (${textoP(p.pValorOficial)} ≥ ${ALFA}): no hay evidencia de asociación entre ${variables}.`;
@@ -66,14 +48,14 @@ function textoEsperadas(p: PruebaIndependencia): string | null {
   const { celdasEsperadaMenor5: k, totalCeldas, esperadaMinima } = p.sinCorreccion;
   if (k === 0) return null;
   const celdas = `${k} de ${totalCeldas} celdas ${k === 1 ? 'tiene' : 'tienen'} frecuencia esperada menor que 5 (mínima ${num(esperadaMinima, 2)})`;
-  if (p.es2x2) return `${celdas}: por eso el resultado oficial es la prueba exacta de Fisher.`;
+  if (p.es2x2) return `${celdas}: por eso el resultado oficial es la prueba exacta de Fisher (Yates solo como referencia).`;
   return p.aproximacionAdecuada
     ? `${celdas}; son como máximo el 20% de las celdas, así que la aproximación chi-cuadrado es aceptable.`
     : `${celdas}; superan el 20% de las celdas y el resultado chi-cuadrado no es confiable. Conviene agrupar categorías.`;
 }
 
 export const TabChiSquareAnalysis: React.FC<TabChiSquareAnalysisProps> = ({ titulados }) => {
-  const [seleccion, setSeleccion] = useState<string>(PRUEBAS_INDEPENDENCIA[0].id);
+  const [verCalculadora, setVerCalculadora] = useState(false);
 
   const resultados = useMemo(
     () =>
@@ -83,16 +65,14 @@ export const TabChiSquareAnalysis: React.FC<TabChiSquareAnalysisProps> = ({ titu
       }),
     [titulados]
   );
-  const mapa = useMemo(() => tablaAreaInstitucion(titulados), [titulados]);
 
-  const actual = resultados.find((r) => r.def.id === seleccion) ?? resultados[0];
   const significativas = resultados.filter((r) => r.prueba?.rechazaH0);
 
   return (
     <div className="space-y-10">
       <EncabezadoPagina
         titulo="Pruebas de independencia"
-        descripcion={`Chi-cuadrado sobre tablas cruzadas de la base, con α = ${ALFA}. En tablas 2×2 el resultado oficial es Fisher si alguna frecuencia esperada es menor que 5 y, si no, chi-cuadrado con corrección de Yates.`}
+        descripcion={`Chi-cuadrado sobre tablas cruzadas de la base, con α = ${ALFA}. Regla única, la misma del informe: χ² de Pearson (sin corrección) si todas las frecuencias esperadas son ≥ 5; en tablas 2×2 con alguna E < 5, prueba exacta de Fisher; en tablas mayores que no cumplen Cochran no se concluye y hay que agrupar categorías.`}
       />
 
       <Seccion titulo="Resumen de las pruebas">
@@ -110,56 +90,23 @@ export const TabChiSquareAnalysis: React.FC<TabChiSquareAnalysisProps> = ({ titu
         </Panel>
       </Seccion>
 
-      <Seccion titulo="Detalle de una prueba">
-        <Selector
-          etiqueta="Prueba"
-          valor={seleccion}
-          onCambiar={setSeleccion}
-          opciones={PRUEBAS_INDEPENDENCIA.map((d) => ({ valor: d.id, texto: d.nombre }))}
-        />
+      <ExploradorCrucesPanel titulados={titulados} />
 
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
-          <Panel
-            className="lg:col-span-3"
-            titulo={actual.def.relacion}
-            interpretacion={actual.tabla.total > 0 ? interpretarTabla(actual.def.id, actual.tabla) : undefined}
-            fuente={`${actual.def.poblacion}, n = ${actual.tabla.total}`}
+      <ExploradorFrecuenciasPanel titulados={titulados} />
+
+      <Seccion titulo="Calculadora manual 2×2" descripcion="Prueba de independencia para cualquier tabla 2×2 con datos externos.">
+        <div>
+          <button
+            type="button"
+            onClick={() => setVerCalculadora((v) => !v)}
+            aria-expanded={verCalculadora}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded hover:bg-slate-50"
           >
-            <div className="space-y-5">
-              <TablaFrecuencias titulo="Frecuencias observadas" tabla={actual.tabla} etiquetaFilas={actual.def.variableFilas} />
-              {actual.prueba && (
-                <TablaFrecuencias
-                  titulo="Frecuencias esperadas bajo H₀"
-                  tabla={actual.tabla}
-                  esperadas={actual.prueba.sinCorreccion.esperadas}
-                  etiquetaFilas={actual.def.variableFilas}
-                />
-              )}
-            </div>
-          </Panel>
-
-          <Panel className="lg:col-span-2" titulo="Resultado">
-            {actual.prueba ? (
-              <BloqueResultados prueba={actual.prueba} def={actual.def} />
-            ) : (
-              <p className="text-sm text-slate-600">La tabla no tiene datos suficientes para la prueba.</p>
-            )}
-          </Panel>
+            {verCalculadora ? <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" /> : <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />}
+            {verCalculadora ? 'Ocultar calculadora 2×2' : 'Abrir calculadora manual 2×2'}
+          </button>
         </div>
-      </Seccion>
-
-      <Seccion titulo="Mapa de calor">
-        <Panel
-          titulo="Área de interés según institución preferida"
-          interpretacion={interpretarTabla('area-institucion', mapa)}
-          fuente={`titulados interesados en un posgrado, n = ${mapa.total}`}
-        >
-          <MapaCalor tabla={mapa} etiquetaFilas="Área de interés" />
-        </Panel>
-      </Seccion>
-
-      <Seccion titulo="Calculadora 2×2" descripcion="Prueba de independencia para cualquier tabla 2×2, con la misma regla de decisión.">
-        <Calculadora inicial={resultados[0].tabla.observadas} />
+        {verCalculadora && <Calculadora inicial={[[0, 0], [0, 0]]} />}
       </Seccion>
     </div>
   );
@@ -213,73 +160,13 @@ function TablaResumen({
                 <td className={celda(oficial === 'fisher')}>{prueba?.fisher ? pValor(prueba.fisher.pValor) : '—'}</td>
                 <td className="py-2.5 px-3 text-right">{num(prueba?.vCramer, 3)}</td>
                 <td className="py-2.5 pl-3 text-slate-900 whitespace-nowrap">
-                  {!prueba ? '—' : prueba.rechazaH0 ? 'Se rechaza H₀' : 'No se rechaza H₀'}
+                  {!prueba ? '—' : !prueba.aproximacionAdecuada ? 'Agrupar categorías' : prueba.rechazaH0 ? 'Se rechaza H₀' : 'No se rechaza H₀'}
                 </td>
               </tr>
             );
           })}
         </tbody>
       </table>
-    </div>
-  );
-}
-
-function TablaFrecuencias({
-  titulo,
-  tabla,
-  esperadas,
-  etiquetaFilas
-}: {
-  titulo: string;
-  tabla: TablaCruzada;
-  esperadas?: number[][];
-  etiquetaFilas: string;
-}) {
-  const valor = (i: number, j: number) => (esperadas ? num(esperadas[i][j], 2) : String(tabla.observadas[i][j]));
-  const bajo = (i: number, j: number) => esperadas !== undefined && esperadas[i][j] < 5;
-  return (
-    <div>
-      <h4 className="mb-1.5 text-sm font-medium text-slate-700">{titulo}</h4>
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm tabular-nums">
-          <thead>
-            <tr className="border-b border-slate-200 text-slate-600">
-              <th className="py-1.5 pr-3 text-left font-medium">{etiquetaFilas}</th>
-              {tabla.columnas.map((c) => (
-                <th key={c} className="py-1.5 px-2 text-right font-medium">
-                  {c}
-                </th>
-              ))}
-              <th className="py-1.5 pl-2 text-right font-medium">Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {tabla.filas.map((f, i) => (
-              <tr key={f} className="border-b border-slate-100">
-                <td className="py-1.5 pr-3 text-slate-900">{f}</td>
-                {tabla.columnas.map((c, j) => (
-                  <td key={c} className={`py-1.5 px-2 text-right ${bajo(i, j) ? 'text-resalte font-semibold' : 'text-slate-700'}`}>
-                    {valor(i, j)}
-                  </td>
-                ))}
-                <td className="py-1.5 pl-2 text-right text-slate-600">{tabla.totalesFila[i]}</td>
-              </tr>
-            ))}
-            <tr>
-              <td className="py-1.5 pr-3 text-slate-600">Total</td>
-              {tabla.totalesColumna.map((t, j) => (
-                <td key={tabla.columnas[j]} className="py-1.5 px-2 text-right text-slate-600">
-                  {t}
-                </td>
-              ))}
-              <td className="py-1.5 pl-2 text-right text-slate-600">{tabla.total}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      {esperadas && esperadas.flat().some((e) => e < 5) && (
-        <p className="mt-1 text-xs text-slate-500">En naranja, las frecuencias esperadas menores que 5.</p>
-      )}
     </div>
   );
 }

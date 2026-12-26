@@ -7,13 +7,17 @@ import {
   GeneradorCongruencial,
   parametrosDesdeBase,
   PERIODO,
+  PERIODO_SIMULACION,
+  FRACCION_MAXIMA_PERIODO,
+  PARAMETROS_SIMULACION,
+  ajustarReplicas,
   simularEscenarioA,
   simularEscenarioB,
   simularEscenarioC,
   validarGenerador
 } from './simulacion';
 
-const buffer = readFileSync(resolve(import.meta.dirname, '../../public/data/Base_Limpia_Titulados_Empleadores.xlsx'));
+const buffer = readFileSync(resolve(import.meta.dirname, '../../tests/fixtures/base_congelada_148.xlsx'));
 const base = await importarArchivo(buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer, 'base.xlsx');
 const parametros = parametrosDesdeBase(base.titulados ?? []);
 
@@ -69,11 +73,22 @@ describe('Escenario A: viabilidad de posgrados', () => {
     expect(a.ajusteAreas.ajusta).toBe(true);
   });
 
-  it('ajusta las réplicas si no caben en el período', () => {
-    const grande = simularEscenarioA(parametros, { ...supuestos, replicas: 500 });
-    expect(grande.consumo.replicasAjustadas).toBe(true);
-    expect(grande.replicas).toBe(100);
-    expect(grande.consumo.usados).toBe(PERIODO);
+  it('ajusta las réplicas si superan el 10 % del período del generador de escenarios (A15, Anexo F)', () => {
+    const normal = simularEscenarioA(parametros, { ...supuestos, replicas: 500 });
+    expect(normal.consumo.replicasAjustadas).toBe(false);
+    expect(normal.consumo.periodo).toBe(PERIODO_SIMULACION);
+    // Sin correr la simulación: con 100 000 titulados por réplica caben 4 294 réplicas en el 10 % de 2³²
+    const grande = ajustarReplicas(5000, 100000);
+    expect(grande).toEqual({ replicas: 4294, maximo: 4294, ajustado: true });
+    expect(grande.replicas * 100000).toBeLessThanOrEqual(PERIODO_SIMULACION * FRACCION_MAXIMA_PERIODO);
+  });
+
+  it('el generador de escenarios tiene período completo según Hull-Dobell', () => {
+    const { a, c, m } = PARAMETROS_SIMULACION;
+    expect(m).toBe(2 ** 32);
+    expect(c % 2).toBe(1); // c y m = 2³² son primos entre sí
+    expect((a - 1) % 4).toBe(0); // a − 1 divisible por 2 y por 4
+    expect(a * (m - 1) + c).toBeLessThan(Number.MAX_SAFE_INTEGER); // cálculo exacto en doble precisión
   });
 });
 

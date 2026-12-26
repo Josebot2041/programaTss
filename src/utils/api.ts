@@ -65,8 +65,14 @@ async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise
     if (datos === undefined) throw new ErrorApi(0, 'El servidor no respondió como la API.');
     return datos as T;
   }
-  // 401 en una ruta protegida: la sesión ya no es válida (el login responde 401 por otra razón)
-  if (respuesta.status === 401 && ruta !== 'auth/login' && ruta !== 'auth/yo') alPerderSesion?.();
+  // 401 en una ruta protegida: la sesión venció o fue cerrada desde otro lado.
+  // No se dispara en rutas de autenticación ni en las de carga inicial de datos
+  // (titulados/empleadores/items), porque esas rutas también devuelven 401 cuando
+  // el usuario simplemente no tiene sesión (pantalla pública), y no queremos mostrar
+  // "Su sesión terminó" a alguien que nunca inició sesión.
+  const RUTAS_CARGA_INICIAL = new Set(['titulados', 'empleadores', 'items-empleadores']);
+  const esRutaAuth = ruta === 'auth/login' || ruta === 'auth/yo';
+  if (respuesta.status === 401 && !esRutaAuth && !RUTAS_CARGA_INICIAL.has(ruta)) alPerderSesion?.();
   throw new ErrorApi(respuesta.status, datos?.error ?? `El servidor respondió HTTP ${respuesta.status}.`, datos?.errores);
 }
 
@@ -87,13 +93,22 @@ async function enviar<T>(ruta: string, borrador: unknown): Promise<ResultadoGuar
     const e = err as ErrorApi;
     if (e.estado === 0) return { ok: false, errores: {}, mensaje: 'No se pudo conectar con el servidor; la encuesta no se guardó.' };
     if (e.estado === 400) return { ok: false, errores: e.errores };
+    if (e.estado === 409) return { ok: false, errores: e.errores, mensaje: e.errores.correo };
+    if (e.estado === 429) return { ok: false, errores: {}, mensaje: e.message };
     if (e.estado === 401) return { ok: false, errores: {}, mensaje: 'Su sesión terminó; inicie sesión de nuevo. La encuesta no se guardó.' };
     return { ok: false, errores: {}, mensaje: `El servidor no pudo guardar la encuesta (HTTP ${e.estado}).` };
   }
 }
 
-export const guardarTitulado = (b: BorradorTitulado) => enviar<Titulado>('titulados', b);
-export const guardarEmpleador = (b: BorradorEmpleador) => enviar<Empleador>('empleadores', b);
+/** Datos del envío público que no son respuestas: consentimiento, correo opcional y campo trampa. */
+export interface DatosEnvio {
+  consentimiento: boolean;
+  correo?: string;
+  sitio_web?: string;
+}
+
+export const guardarTitulado = (b: BorradorTitulado, envio: DatosEnvio) => enviar<Titulado>('titulados/enviar', { ...b, ...envio });
+export const guardarEmpleador = (b: BorradorEmpleador, envio: DatosEnvio) => enviar<Empleador>('empleadores/enviar', { ...b, ...envio });
 
 // ---------------------------------------------------------------------------
 // Sesión
@@ -159,3 +174,39 @@ export const actualizarUsuario = (id: number, cambios: { activo?: boolean; rol?:
   pedir<Usuario>('PATCH', `admin/usuarios/${id}`, cambios);
 
 export const eliminarUsuario = (id: number) => pedir<{ ok: true; id: number }>('DELETE', `admin/usuarios/${id}`);
+
+// ---------------------------------------------------------------------------
+// Envíos de formularios por revisar (plan de mejoras, A12)
+// ---------------------------------------------------------------------------
+
+export type EstadoRegistro = 'oficial' | 'pendiente' | 'archivado';
+
+export interface EnvioTitulado {
+  id: number;
+  estado: EstadoRegistro;
+  origen: string;
+  created_at: string;
+  consentimiento_at: string | null;
+  edad: string;
+  genero: string;
+  situacion_laboral: string;
+  anio_titulacion: number | null;
+}
+
+export interface EnvioEmpleador {
+  id: number;
+  estado: EstadoRegistro;
+  origen: string;
+  created_at: string;
+  consentimiento_at: string | null;
+  tipo: string;
+  tamano: string;
+  rubro: string | null;
+}
+
+export const listarEnvios = () => pedir<{ titulados: EnvioTitulado[]; empleadores: EnvioEmpleador[] }>('GET', 'admin/envios');
+
+export const cambiarEstadoEnvio = (tipo: 'titulados' | 'empleadores', id: number, estado: EstadoRegistro) =>
+  pedir<{ id: number; estado: EstadoRegistro }>('PATCH', `admin/envios/${tipo}/${id}`, { estado });
+
+export const eliminarEnvio = (tipo: 'titulados' | 'empleadores', id: number) => pedir<{ ok: true }>('DELETE', `admin/envios/${tipo}/${id}`);

@@ -1,5 +1,5 @@
 /**
- * npm run db:seed — carga public/data/Base_Limpia_Titulados_Empleadores.xlsx en PostgreSQL
+ * npm run db:seed — carga data/privado/Base_Limpia_Titulados_Empleadores.xlsx en PostgreSQL
  * usando el mismo importador que la aplicación. Todo ocurre en una sola transacción:
  *
  *   1. Catálogos (desde src/data/catalogos.ts) y escalas Likert.
@@ -33,11 +33,11 @@ import {
   type Tabla
 } from '../repositorio';
 
-const RUTA_EXCEL = fileURLToPath(new URL(`../../public/data/${NOMBRE_BASE_REAL}`, import.meta.url));
+const RUTA_EXCEL = fileURLToPath(new URL(`../../data/privado/${NOMBRE_BASE_REAL}`, import.meta.url));
 
 if (!existsSync(RUTA_EXCEL)) {
   console.error(`No se encontró el archivo ${RUTA_EXCEL}`);
-  console.error('Copie la base oficial en public/data/ y vuelva a ejecutar npm run db:seed.');
+  console.error('Copie la base oficial en data/privado/ y vuelva a ejecutar npm run db:seed.');
   process.exit(1);
 }
 

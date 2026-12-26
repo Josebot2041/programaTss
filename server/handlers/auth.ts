@@ -6,24 +6,28 @@ import type { Peticion, Respuesta } from './tipos';
 /** Mismo mensaje para un CI inexistente y para una contraseña incorrecta. */
 export const MENSAJE_LOGIN_INCORRECTO = 'CI o contraseña incorrectos';
 
+export const MENSAJE_CUENTA_PENDIENTE =
+  'Cuenta creada. Un administrador debe activarla antes de que pueda iniciar sesión.';
+
 /**
- * POST /api/auth/registro — crea una cuenta con rol 'usuario' (el rol del cuerpo se ignora)
- * e inicia sesión con ella.
+ * POST /api/auth/registro — crea una cuenta con rol 'usuario' (el rol del cuerpo se ignora).
+ * Plan de mejoras (A13): la cuenta nace desactivada y NO inicia sesión; no puede leer ningún dato
+ * hasta que un administrador la active desde «Usuarios».
  */
 export async function registro({ body }: Peticion): Promise<Respuesta> {
   const { errores, datos } = validarRegistro(body);
   if (!datos) return { status: 400, body: { errores } };
   const hash = await hashearPassword(datos.password);
   const { rows } = await pool.query(
-    `INSERT INTO usuarios (nombre_completo, ci, password_hash, rol, ultimo_acceso)
-     VALUES ($1, $2, $3, 'usuario', now())
+    `INSERT INTO usuarios (nombre_completo, ci, password_hash, rol, activo)
+     VALUES ($1, $2, $3, 'usuario', false)
      ON CONFLICT (ci) DO NOTHING
      RETURNING ${COLUMNAS_USUARIO}`,
     [datos.nombre_completo, datos.ci, hash]
   );
   if (rows.length === 0) return { status: 409, body: { errores: { ci: 'Ya existe una cuenta con este CI' } } };
   const usuario = usuarioDeFila(rows[0]);
-  return { status: 201, body: usuario, sesion: { usuarioId: usuario.id } };
+  return { status: 201, body: { ...usuario, mensaje: MENSAJE_CUENTA_PENDIENTE } };
 }
 
 /** POST /api/auth/login — con CI y contraseña correctos inicia sesión y registra el acceso. */
@@ -39,7 +43,7 @@ export async function login({ body }: Peticion): Promise<Respuesta> {
   // Se compara siempre (aunque el CI no exista) para no revelar por el tiempo qué CI existen.
   const correcta = await verificarPassword(datos.password, fila?.password_hash);
   if (!fila || !correcta) return { status: 401, body: { error: MENSAJE_LOGIN_INCORRECTO } };
-  if (!fila.activo) return { status: 403, body: { error: 'Su cuenta está desactivada. Consulte con un administrador.' } };
+  if (!fila.activo) return { status: 403, body: { error: 'Su cuenta está pendiente de aprobación o desactivada. Consulte con un administrador.' } };
   const { rows } = await pool.query(`UPDATE usuarios SET ultimo_acceso = now() WHERE id = $1 RETURNING ${COLUMNAS_USUARIO}`, [fila.id]);
   return { status: 200, body: usuarioDeFila(rows[0]), sesion: { usuarioId: fila.id } };
 }

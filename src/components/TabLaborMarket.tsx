@@ -38,6 +38,8 @@ const razonCorta = (r: string) => RAZON_CORTA[r] ?? r;
 
 const barras = (tabla: TablaFrecuencias, omitirCeros = true) =>
   tabla.filas.filter((f) => !omitirCeros || f.n > 0).map((f) => ({ categoria: f.categoria, n: f.n, porcentaje: f.porcentaje }));
+const barrasDesc = (tabla: TablaFrecuencias, omitirCeros = true) =>
+  [...barras(tabla, omitirCeros)].sort((a, b) => b.n - a.n || a.categoria.localeCompare(b.categoria, 'es'));
 const mayor = (tabla: TablaFrecuencias) => [...tabla.filas].sort((a, b) => b.n - a.n)[0];
 const buscar = (tabla: TablaFrecuencias, categoria: string) => tabla.filas.find((f) => f.categoria === categoria);
 
@@ -159,7 +161,7 @@ export const TabLaborMarket: React.FC<TabLaborMarketProps> = ({ titulados, emple
                 interpretacion={rubroMayor ? `${rubroMayor.categoria} concentra el ${pct(rubroMayor.porcentaje)} del empleo en organizaciones.` : undefined}
                 fuente={`titulados que trabajan en una organización, n = ${m.rubros.total}`}
               >
-                <BarrasHorizontales datos={barras(m.rubros)} anchoEtiquetas={170} />
+                <BarrasHorizontales datos={barrasDesc(m.rubros)} anchoEtiquetas={170} />
               </Panel>
               <Panel
                 titulo="Cargo desempeñado"
@@ -233,7 +235,7 @@ export const TabLaborMarket: React.FC<TabLaborMarketProps> = ({ titulados, emple
                 interpretacion={rubroEmpleador ? `${rubroEmpleador.categoria} reúne al ${pct(rubroEmpleador.porcentaje)} de las organizaciones.` : undefined}
                 fuente={fuenteEmpleadores}
               >
-                <BarrasHorizontales datos={barras(e.rubros)} anchoEtiquetas={250} />
+                <BarrasHorizontales datos={barrasDesc(e.rubros)} anchoEtiquetas={250} />
               </Panel>
               <div className="grid grid-cols-1 gap-4">
                 <Panel

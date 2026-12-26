@@ -271,6 +271,51 @@ CREATE INDEX IF NOT EXISTS titulado_asignatura_no_util_asignatura_idx ON titulad
 CREATE INDEX IF NOT EXISTS empleador_cargo_cargo_idx                  ON empleador_cargo (cargo_id);
 
 -- ===========================================================================
+-- Plan de mejoras (evaluación cruzada del Grupo 8, diciembre de 2026)
+-- ===========================================================================
+-- Columnas nuevas, agregadas con ALTER para no perder datos de una base existente.
+--  * anio_titulacion: cohorte del titulado (A08).
+--  * estado: los envíos de los formularios públicos entran como 'pendiente' y no se mezclan con
+--    la base oficial del informe hasta que un administrador los aprueba (A12). 'archivado' guarda
+--    registros de prueba o descartados sin borrarlos.
+--  * consentimiento_at: momento en que el encuestado aceptó el aviso de privacidad (A13).
+--  * huella_contacto: HMAC-SHA256 del correo opcional; nunca se guarda el correo (A12 y A03).
+--    El índice único impide que el mismo correo responda dos veces.
+
+ALTER TABLE titulados ADD COLUMN IF NOT EXISTS anio_titulacion SMALLINT CHECK (anio_titulacion BETWEEN 1990 AND 2026);
+ALTER TABLE titulados ADD COLUMN IF NOT EXISTS estado TEXT NOT NULL DEFAULT 'oficial' CHECK (estado IN ('oficial', 'pendiente', 'archivado'));
+ALTER TABLE titulados ADD COLUMN IF NOT EXISTS consentimiento_at TIMESTAMPTZ;
+ALTER TABLE titulados ADD COLUMN IF NOT EXISTS huella_contacto TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS titulados_huella_contacto_uq ON titulados (huella_contacto) WHERE huella_contacto IS NOT NULL;
+CREATE INDEX IF NOT EXISTS titulados_estado_idx ON titulados (estado);
+
+ALTER TABLE empleadores ADD COLUMN IF NOT EXISTS estado TEXT NOT NULL DEFAULT 'oficial' CHECK (estado IN ('oficial', 'pendiente', 'archivado'));
+ALTER TABLE empleadores ADD COLUMN IF NOT EXISTS consentimiento_at TIMESTAMPTZ;
+ALTER TABLE empleadores ADD COLUMN IF NOT EXISTS huella_contacto TEXT;
+ALTER TABLE empleadores ADD COLUMN IF NOT EXISTS herramientas TEXT;
+ALTER TABLE titulados ADD COLUMN IF NOT EXISTS telefono TEXT;
+ALTER TABLE titulados ADD COLUMN IF NOT EXISTS linkedin TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS empleadores_huella_contacto_uq ON empleadores (huella_contacto) WHERE huella_contacto IS NOT NULL;
+CREATE INDEX IF NOT EXISTS empleadores_estado_idx ON empleadores (estado);
+
+-- Migraciones de datos que deben correr una sola vez
+CREATE TABLE IF NOT EXISTS migraciones (
+  nombre      TEXT PRIMARY KEY,
+  aplicada_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Los envíos de formulario anteriores al plan (p. ej. los de prueba 185 y 186 y la organización 79)
+-- salen de la base oficial: quedan como 'pendiente' para que el administrador los revise.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM migraciones WHERE nombre = '2026-12-plan-mejoras-estado') THEN
+    UPDATE titulados   SET estado = 'pendiente' WHERE origen = 'formulario';
+    UPDATE empleadores SET estado = 'pendiente' WHERE origen = 'formulario';
+    INSERT INTO migraciones (nombre) VALUES ('2026-12-plan-mejoras-estado');
+  END IF;
+END $$;
+
+-- ===========================================================================
 -- Usuarios y sesiones
 -- ===========================================================================
 -- Cuentas de acceso a la web. El CI se guarda normalizado: de 5 a 10 dígitos y, si tiene,
@@ -346,6 +391,7 @@ SELECT
   t.trabajo_previo_sistemas,
   t.tiempo_primer_empleo,
   t.numero_empleos,
+  t.anio_titulacion,
   t.satisfaccion_global_id AS satisfaccion_global,
   t.concordancia_formacion_id AS concordancia_formacion,
   ARRAY(SELECT a.nombre FROM titulado_aspecto_util x JOIN aspectos_carrera a ON a.id = x.aspecto_id
@@ -357,7 +403,11 @@ SELECT
   ARRAY(SELECT a.nombre FROM titulado_asignatura_no_util x JOIN asignaturas a ON a.id = x.asignatura_id
         WHERE x.titulado_id = t.id ORDER BY x.orden) AS asignaturas_no_utiles,
   t.red_contactos,
+  t.telefono,
+  t.linkedin,
   t.origen,
+  t.estado,
+  t.consentimiento_at,
   t.created_at
 FROM titulados t
 LEFT JOIN niveles_posgrado       np ON np.id = t.nivel_realizado_id
@@ -385,6 +435,7 @@ SELECT
   ARRAY(SELECT c.nombre FROM empleador_cargo x JOIN cargos_empleador c ON c.id = x.cargo_id
         WHERE x.empleador_id = e.id ORDER BY x.orden) AS cargos,
   e.tendencias,
+  e.herramientas,
   e.habilidades,
   r.valores ->> 'item_01' AS item_01, r.valores ->> 'item_02' AS item_02, r.valores ->> 'item_03' AS item_03,
   r.valores ->> 'item_04' AS item_04, r.valores ->> 'item_05' AS item_05, r.valores ->> 'item_06' AS item_06,
@@ -393,6 +444,8 @@ SELECT
   r.valores ->> 'item_13' AS item_13, r.valores ->> 'item_14' AS item_14, r.valores ->> 'item_15' AS item_15,
   r.valores ->> 'item_16' AS item_16, r.valores ->> 'item_17' AS item_17, r.valores ->> 'item_18' AS item_18,
   e.origen,
+  e.estado,
+  e.consentimiento_at,
   e.created_at
 FROM empleadores e
 JOIN sectores    se ON se.id = e.tipo_id

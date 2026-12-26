@@ -74,7 +74,8 @@ export function CampoTexto({
   tipo = 'text',
   ayuda,
   multilinea = false,
-  autoComplete
+  autoComplete,
+  inputMode
 }: {
   id: string;
   etiqueta: string;
@@ -86,10 +87,13 @@ export function CampoTexto({
   ayuda?: string;
   multilinea?: boolean;
   autoComplete?: string;
+  /** Teclado sugerido en móviles (p. ej. 'decimal' o 'numeric') sin usar type="number". */
+  inputMode?: 'text' | 'decimal' | 'numeric' | 'email';
 }) {
   const comunes = {
     id,
     autoComplete,
+    inputMode,
     value: valor,
     'aria-invalid': error ? true : undefined,
     'aria-describedby': error ? `${id}-error` : undefined,
@@ -205,12 +209,14 @@ export function CampoCasillas<T extends string>({
   etiqueta,
   opciones,
   seleccion,
-  onCambiar
+  onCambiar,
+  etiquetaOpcion
 }: {
   etiqueta: string;
   opciones: readonly T[];
   seleccion: T[];
   onCambiar: (v: T[]) => void;
+  etiquetaOpcion?: (opcion: T) => string;
 }) {
   return (
     <fieldset>
@@ -223,7 +229,7 @@ export function CampoCasillas<T extends string>({
               checked={seleccion.includes(o)}
               onChange={() => onCambiar(seleccion.includes(o) ? seleccion.filter((x) => x !== o) : [...seleccion, o])}
             />
-            {o}
+            {etiquetaOpcion ? etiquetaOpcion(o) : o}
           </label>
         ))}
       </div>

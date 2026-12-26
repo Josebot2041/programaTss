@@ -3,6 +3,8 @@ import {
   chiCuadrado,
   chiCuadradoCritico,
   chiCuadradoPValor,
+  chiPorCapas,
+  compararIndices,
   concentracionPrincipales,
   crearTablaCruzada,
   descriptivos,
@@ -14,6 +16,8 @@ import {
   lnGamma,
   pruebaIndependencia,
   redondear,
+  resumenCompleto,
+  tablaFrecuenciasIntervalos,
   bondadAjuste,
   intervaloConfianzaT,
   pruebaCorridas,
@@ -147,13 +151,19 @@ describe('Pruebas de independencia', () => {
     expect(chiCuadrado([[5]])).toBeNull();
   });
 
-  it('elige Fisher como oficial si hay E < 5, y Yates si no', () => {
+  it('regla única (A16): Fisher en 2×2 si hay E < 5; si no, χ² de Pearson', () => {
     const conEMenor5 = pruebaIndependencia(crearTablaCruzada(['a', 'b'], ['x', 'y'], [[8, 1], [2, 6]]));
     const sinEMenor5 = pruebaIndependencia(crearTablaCruzada(['a', 'b'], ['x', 'y'], [[30, 10], [10, 30]]));
     expect(conEMenor5?.metodoOficial).toBe('fisher');
     expect(conEMenor5?.pValorOficial).toBe(conEMenor5?.fisher?.pValor);
-    expect(sinEMenor5?.metodoOficial).toBe('yates');
-    expect(sinEMenor5?.pValorOficial).toBe(sinEMenor5?.yates?.pValor);
+    expect(sinEMenor5?.metodoOficial).toBe('chi2');
+    expect(sinEMenor5?.pValorOficial).toBe(sinEMenor5?.sinCorreccion.pValor);
+  });
+
+  it('no concluye en tablas mayores que no cumplen Cochran (agrupar categorías)', () => {
+    const p = pruebaIndependencia(crearTablaCruzada(['a', 'b', 'c'], ['x', 'y'], [[20, 1], [1, 20], [2, 0]]));
+    expect(p?.aproximacionAdecuada).toBe(false);
+    expect(p?.rechazaH0).toBe(false);
   });
 });
 
@@ -171,5 +181,50 @@ describe('Likert e índice de acuerdo (Ecuación 2)', () => {
     expect(i.nValidas).toBe(3);
     expect(i.indice).toBe(50);
     expect(indiceAcuerdo(['No sabe']).indice).toBeNull();
+  });
+});
+
+describe('Medidas completas, intervalos, capas y brechas', () => {
+  it('resumenCompleto calcula moda, CV, P90, vallas de Tukey, atípicos y asimetría', () => {
+    // Datos: [2, 2, 3, 4, 5, 20] -> n=6, suma=36, media=6, Q1=2.25, Q3=4.75, RIC=2.5, vallaSup=8.5 -> atípico: 20
+    const r = resumenCompleto([2, 2, 3, 4, 5, 20]);
+    expect(r).not.toBeNull();
+    expect(r?.suma).toBe(36);
+    expect(r?.media).toBe(6);
+    expect(r?.modas).toEqual([2]);
+    expect(r?.frecuenciaModa).toBe(2);
+    expect(r?.q1).toBe(2.25);
+    expect(r?.q3).toBe(4.75);
+    expect(r?.ric).toBe(2.5);
+    expect(r?.vallaSuperior).toBe(8.5);
+    expect(r?.atipicos).toEqual([20]);
+    expect(redondear(r?.p90 ?? 0, 2)).toBe(12.5);
+    expect(redondear(r?.cv ?? 0, 2)).toBe(115.95);
+    expect(redondear(r?.asimetria ?? 0, 3)).toBe(2.299);
+  });
+
+  it('tablaFrecuenciasIntervalos acumula fi, hi, Fi, Hi correctamente', () => {
+    const t = tablaFrecuenciasIntervalos([1, 2, 6, 9], 5, 0);
+    expect(t).toHaveLength(2);
+    expect(t[0]).toMatchObject({ etiqueta: '[0, 5)', marca: 2.5, fi: 2, hi: 0.5, Fi: 2, Hi: 0.5 });
+    expect(t[1]).toMatchObject({ etiqueta: '[5, 10)', marca: 7.5, fi: 2, hi: 0.5, Fi: 4, Hi: 1 });
+  });
+
+  it('chiPorCapas suma χ² y grados de libertad entre estratos válidos', () => {
+    const c1 = crearTablaCruzada(['A', 'B'], ['X', 'Y'], [[15, 5], [5, 15]]);
+    const c2 = crearTablaCruzada(['A', 'B'], ['X', 'Y'], [[10, 10], [10, 10]]);
+    const res = chiPorCapas([c1, c2]);
+    expect(res.calculadas).toBe(2);
+    expect(res.significativas).toBe(1);
+    expect(res.gl).toBe(2);
+    expect(redondear(res.chi2, 2)).toBe(10);
+    expect(redondear(res.pValor ?? 0, 4)).toBe(0.0067);
+  });
+
+  it('compararIndices clasifica el semáforo de brechas', () => {
+    expect(compararIndices(70, 65)).toEqual({ brecha: 5, semaforo: 'alineado' });
+    expect(compararIndices(75, 60)).toEqual({ brecha: 15, semaforo: 'moderada' });
+    expect(compararIndices(40, 70)).toEqual({ brecha: -30, semaforo: 'critica' });
+    expect(compararIndices(null, 50)).toEqual({ brecha: null, semaforo: null });
   });
 });
